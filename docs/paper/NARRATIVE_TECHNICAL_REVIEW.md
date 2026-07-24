@@ -96,14 +96,14 @@
 
 ## Resolved source comments
 
-1. **`% EVIDENCE REVIEW:` in `paper/02-introduction.tex`**  
+1. **`% EVIDENCE REVIEW:` in `paper/02-introduction.tex`**
    Verified the headline results against
    `docs/paper/CLAIM_EVIDENCE_MATRIX.md` C11, C12, C17, and
    `paper/tables/confirmation_results.tex`. The paragraph now states the Gate A
    co-primary hierarchy, Gate B CI and `3/8` direction count, and the
    descriptive status of the mechanism counters. The comment was removed.
 
-2. **`% TECHNICAL REVIEW:` in `paper/06-related.tex`**  
+2. **`% TECHNICAL REVIEW:` in `paper/06-related.tex`**
    Read the complete Mounah et al. primary paper. The original generic
    “same receive path” description was replaced by the exact NAPI/GRO
    softirq-to-kthread/workqueue change and a direct contrast with
