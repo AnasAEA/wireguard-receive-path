@@ -25,51 +25,51 @@
   worker/.style={box,fill=cTeal!16,draw=cTeal!60!black,minimum width=14mm},
   slot/.style={draw=cInk,minimum width=9mm,minimum height=6.5mm,inner sep=1pt},
   flow/.style={->,thick,cInk},
-  assign/.style={->,thick,cAmber!80!black},
+  consume/.style={->,thick,cAmber!80!black},
   setst/.style={->,densely dashed,cTeal!60!black},
   role/.style={font=\footnotesize\itshape,text=cInk}
 ]
 
-% ---------- ingress row (y = 0) ----------
-\node[hw]   (nic)  at (0,0)   {NIC};
-\node[hw]   (rxq)  at (2.2,0) {RX queue};
-\node[napi] (poll) at (4.9,0) {RX/NAPI poll};
+% ---------- ingress row (distinct from WireGuard's per-peer NAPI) ----------
+\node[hw]   (nic)     at (0,0)   {NIC};
+\node[hw]   (rxq)     at (2.0,0) {hardware\\RX queue};
+\node[hw]   (ingress) at (4.7,0) {NIC NAPI /\\UDP receive};
+\node[box]  (enqueue) at (7.5,0) {WireGuard\\enqueue};
 \draw[flow] (nic) -- (rxq);
-\draw[flow] (rxq) -- (poll);
+\draw[flow] (rxq) -- (ingress);
+\draw[flow] (ingress) -- (enqueue);
 
-% ---------- ordering path (y = -1.95): per-peer ordered queue ----------
-\node[slot,fill=cAmber!25] (s1) at (2.7,-1.95) {P1};
-\node[slot,fill=cTeal!16]  (s2) at (3.6,-1.95) {P2};
-\node[slot,fill=cAmber!25] (s3) at (4.5,-1.95) {P3};
-\node[font=\footnotesize] at (3.6,-1.02) {per-peer ordered queue};
-\node[role,align=center] at (3.55,-2.72) {preserves\\delivery order};
-\node[font=\scriptsize] at (2.7,-1.45) {head};
+% ---------- ordering path: per-peer ordered queue and its single consumer ----------
+\node[slot,fill=cAmber!25] (s1) at (3.7,-1.95) {P1};
+\node[slot,fill=cTeal!16]  (s2) at (4.6,-1.95) {P2};
+\node[slot,fill=cAmber!25] (s3) at (5.5,-1.95) {P3};
+\node[font=\footnotesize] at (4.6,-1.08) {per-peer ordered queue};
+\node[font=\scriptsize] at (3.7,-1.45) {head};
 \draw[cInk,line width=1pt] ([xshift=-1.5pt]s1.north west) -- ([xshift=-1.5pt]s1.south west);
+\node[napi] (poll) at (1.55,-1.95) {per-peer WG\\NAPI poll};
+\node[role,align=center] at (1.55,-2.72) {single consumer};
+\node[hw] (stack) at (-0.65,-1.95) {network\\stack};
+\draw[flow] (s1.west) -- (poll.east);
+\draw[flow] (poll.west) -- node[below=0.5mm,font=\scriptsize]{deliver} (stack.east);
 
-% ---------- assignment path: ring (right) + workers (bottom) ----------
-\node[ring]   (ring) at (6.9,-1.95) {device-wide decrypt ring};
-\node[role,align=center]   at (6.9,-2.72) {assigns which\\CPU decrypts};
-\node[worker] (w0) at (4.7,-3.75) {worker};
-\node[worker] (w1) at (6.9,-3.75) {worker};
-\node[worker] (w2) at (9.0,-3.75) {worker};
+% ---------- shared consumption path: device ring and per-CPU workers ----------
+\node[ring]   (ring) at (8.0,-1.95) {device-wide decrypt ring};
+\node[worker] (w0) at (6.1,-3.75) {worker};
+\node[worker] (w1) at (8.0,-3.75) {worker};
+\node[worker] (w2) at (9.9,-3.75) {worker};
 
-% poll publishes an arriving packet to BOTH structures
-\draw[flow]   (poll.south) to[out=-90,in=55]  (s3.north east);
-\draw[assign] (poll.south east) to[out=-35,in=110] (ring.north);
+% enqueue publishes the same packet to both structures
+\draw[flow] (enqueue.south west) to[out=-125,in=45] (s3.north east);
+\draw[consume] (enqueue.south) -- node[right,font=\scriptsize]{publish} (ring.north);
 
-% ring feeds workers in parallel
-\draw[assign] (ring) -- (w0);
-\draw[assign] (ring) -- (w1);
-\draw[assign] (ring) -- (w2);
+% scheduled per-CPU workers consume from the same ring
+\draw[consume] (ring) -- (w0);
+\draw[consume] (ring) -- (w1);
+\draw[consume] (ring) -- (w2);
 
 % workers publish completion state back into the ordered slots
-\draw[setst] (w0.north) to[out=110,in=-90] (s1.south);
-\draw[setst] (w1.north) to[out=120,in=-90] (s3.south);
-\node[font=\scriptsize\itshape,text=cTeal!55!black] at (5.75,-3.15) {mark crypted/dead};
-
-% ---------- delivery ----------
-\node[hw] (stack) at (0.35,-1.95) {network\\stack};
-\draw[flow] (s1.west) -- node[below=0.5mm,font=\scriptsize]{deliver} (stack.east);
+\draw[setst] (w0.north) to[out=115,in=-90] (s1.south);
+\draw[setst] (w1.north) to[out=125,in=-90] (s3.south);
 
 \end{tikzpicture}
 \end{document}

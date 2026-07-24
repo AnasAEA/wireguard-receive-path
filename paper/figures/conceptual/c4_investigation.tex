@@ -24,10 +24,10 @@
   side/.style={font=\footnotesize\itshape,align=left}
 ]
 \node[fbox] (s1) {premature polls observed\\{\footnotesize (a completed non-head packet wakes the poll)}};
-\node[fbox,below=of s1] (s2) {wake-side changes remove many of them};
+\node[fbox,below=of s1] (s2) {wake-side changes\\remove many of them};
 \node[fbox,below=of s2] (s3) {but each empty poll is cheap: the whole population is about $0.02$~CE};
-\node[fbox,below=of s3] (s4) {delivery stays blocked behind an incomplete head for tens of microseconds};
-\node[goal,below=of s4] (s5) {\textbf{bounded work stealing} advances the pending decrypt work behind the blocked head};
+\node[fbox,below=of s3] (s4) {delivery stays blocked\\behind an incomplete head\\for tens of microseconds};
+\node[goal,below=of s4] (s5) {\textbf{bounded work stealing}\\services pending decrypt work\\while ordered delivery is blocked};
 
 \draw[down] (s1) -- (s2);
 \draw[down] (s2) -- (s3);
