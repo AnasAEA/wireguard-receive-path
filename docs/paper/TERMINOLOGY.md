@@ -55,8 +55,10 @@ constrained to the same target and checked both absolutely and within paired
 blocks.
 
 **Saturated uncapped regime**  
-The single-tunnel experiment without an application rate cap, where throughput
-is limited by the receive path and RX/softirq consumption is near one CE.
+The single-tunnel experiment without an application rate cap, where RX/softirq
+consumption is near one CE. The cross-regime evidence is consistent with this
+path approaching a binding limit, but does not establish that saturation
+caused the treatment effect.
 
 **Descriptive mechanism evidence**  
 Counters, durations, or distributions that show how an implementation path

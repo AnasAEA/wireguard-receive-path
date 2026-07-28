@@ -18,15 +18,14 @@ BibTeX was fabricated.
 | `wireguard-linux` | WireGuard implementation | Source of the two-queue receive model. | Background, Design |
 | `rfc8439` | Cipher | ChaCha20-Poly1305, the decrypt work being scheduled. | Background, Related |
 | `noise` | Protocol framework | Handshake context; one line only. | Related |
-| `mounah2025` | Kernel VPN performance (closest prior work) | Same receive path, different lever: they change where deferred processing executes; we advance the pending work from the blocked consumer. | Intro, Related |
-| `hoiland2018xdp` | Kernel-bypass fast path | Contrast: bypass trades the stack for speed; WireGuard and our mechanism stay in-kernel. One sentence. | Related |
+| `mounah2025` | Kernel VPN performance (closest prior work) | Their many-client WireGuard study moves NAPI/GRO from softirq to kthreads or workqueues; we retain softirq NAPI and let an ordered-head stall service pending decrypt work. | Intro, Related |
+| `hoiland2018xdp` | Early in-kernel receive processing | XDP executes before the conventional stack and can drop, transmit, redirect, or pass selected traffic; our mechanism remains inside WireGuard's decrypt-and-deliver path. | Related |
 | `salim2001beyond` | NAPI foundation | Establishes the batched-poll receive model the paper builds on. | Background, Related |
 | `linux-napi` | NAPI + RSS/RPS/RFS | Receive steering that spreads flows across cores. | Background, Related |
 | `pesterev2012affinity` | Receive locality (Affinity-Accept) | Steering/placement acts between flows; cannot divide one tunnel. | Background, Related |
-| `linux-padata` | Parallel kernel crypto with ordered output | Contrast: padata restores order with a serialization stage; WireGuard uses a per-peer ordered queue, and our mechanism is explicitly not padata. | Related |
+| `linux-padata` | Parallel kernel crypto with ordered output | Contrast: padata can preserve submission order through an optional serialization callback; the evaluated WireGuard path instead uses a per-peer ordered queue and does not use padata. | Related |
 | `blumofe1999` | Work stealing (theory) | Names the lineage; we contrast intent (blocked consumer, not idle worker) and structure (shared ring, not per-worker deques). | Related |
 | `frigo1998cilk` | Work-stealing runtime (Cilk-5) | The canonical randomized-deque scheduler we are *not*; sharpens "not a general-purpose scheduler". | Related |
-| `hendler2010flat` | Cooperative execution (flat combining) | Closest conceptual analog: a blocked thread performs others' pending work. Our purpose (unblock ordered delivery) and hard per-pass bound differ. | Related |
 
 ## Category coverage (brief's seven areas)
 
@@ -39,7 +38,7 @@ BibTeX was fabricated.
 4. Head-of-line blocking in parallel systems -> discussed conceptually in the
    ordered-completion paragraph; no forced citation.
 5. Work stealing -> `blumofe1999`, `frigo1998cilk`.
-6. Cooperative kernel/network execution -> `hendler2010flat`, `mounah2025`.
+6. Cooperative kernel/network execution -> `mounah2025`.
 7. Encrypted-tunnel receive performance -> `mounah2025`, `donenfeld2017`,
    `hoiland2018xdp`.
 
@@ -49,12 +48,12 @@ BibTeX was fabricated.
   out of scope; the paper is about one receive-path mechanism, not a survey.
 - General user-space work-stealing schedulers beyond the two anchors: cited only
   enough to draw the contrast; more would blur it.
-- DPDK/netmap kernel-bypass beyond the single XDP positioning sentence.
+- DPDK/netmap kernel-bypass: not needed for the focused XDP positioning.
+- Flat combining: verified but excluded because its combiner analogy obscures
+  the shared-ring ownership and ordered-head trigger used here.
 
-## Open verification note
+## Resolved verification note
 
-The one-line characterization of `mounah2025` ("improves the same receive path
-by changing where deferred receive processing executes") is flagged with a
-`% TECHNICAL REVIEW:` comment in `06-related.tex` and `02-introduction.tex`
-because it summarizes prior-work internals not covered by the evidence matrix.
-Agent 1 should confirm it before the abstract is finalized.
+The complete Mounah et al. primary paper was reviewed during the narrative
+technical audit. The article now describes the NAPI/GRO execution-context
+change precisely, and the source review comments have been removed.

@@ -23,7 +23,7 @@ the paper includes; regenerate them after editing a source.
 
 ## Shared visual language (color-blind safe, Okabe-Ito)
 
-- amber `#E69F00` = pending / encrypted
+- amber `#E69F00` = pending / incomplete
 - teal `#009E73` = decrypted / ready
 - blue `#0072B2` = the stealing action / the NAPI context
 - dark `#222222` = ordering barrier and default ink
@@ -32,19 +32,20 @@ Color is never the sole channel: every state also carries a text label
 (`UNCRYPTED`/`CRYPTED`), and paths are distinguished by line style (solid = packet
 flow, amber = work assignment, dashed = completion/state publication, thick blue
 = stealing). All figures use a sans body font at `\small`/`\footnotesize` and are
-designed near their target column width so text stays about 8-9 pt after scaling.
+designed near their target column width so text stays about 8--9 pt after scaling.
 
 ## Figures
 
 ### C1 -- Receive-path overview  (`fig:recv-overview`, single column)
 
-- **Purpose:** teach the pipeline and the split between *work assignment*
-  (device-wide ring) and *delivery ordering* (per-peer queue).
-- **Entities:** NIC, RX queue, RX/NAPI poll, per-peer ordered queue (P1/P2/P3),
-  device-wide decrypt ring, per-CPU workers, network stack.
-- **Misreading prevented:** that the device ring preserves order. The ring is
-  labeled "assigns which CPU decrypts" and the queue "preserves delivery order";
-  the caption states the ring does not order packets.
+- **Purpose:** teach the pipeline and the split between shared-ring work
+  consumption and per-peer delivery ordering.
+- **Entities:** NIC, RX queue, NIC NAPI/UDP receive, per-peer ordered queue
+  (P1/P2/P3), device-wide decrypt ring, per-CPU workers, the distinct per-peer
+  WireGuard NAPI consumer, and the network stack.
+- **Misreadings prevented:** that the device ring preserves order or assigns a
+  particular packet to a scheduled CPU. The figure shows workers consuming from
+  the shared ring and the per-peer queue preserving delivery order.
 
 ### C2 -- Execution-order inversion  (`fig:eoi-timeline`, single column)
 
@@ -62,10 +63,10 @@ designed near their target column width so text stays about 8-9 pt after scaling
   pending jobs wait; right panel, the same CPU consumes up to `k=4` jobs from the
   device ring, decrypts them sequentially, rechecks the head, and resumes ordered
   delivery while workers continue in parallel.
-- **Misreadings prevented (labeled on the figure):** "one CPU, sequential",
-  "not four workers", "up to k=4 per pass", "order preserved". Jobs are drawn
-  coming from the shared ring, and a separate "recheck head" step shows stealing
-  does not directly select the head.
+- **Misreadings prevented:** the figure and caption specify one CPU performing
+  sequential successful consumes, up to `k=4` per pass, while normal workers
+  continue. Jobs come from the shared ring, and a separate "recheck head" step
+  shows that stealing does not directly select or bypass the ordered head.
 
 ### C4 -- Investigation logic  (`fig:investigation`, single column)
 
@@ -85,10 +86,8 @@ designed near their target column width so text stays about 8-9 pt after scaling
   wanted, it must use two discrete cards, no connecting curve, and a caption
   stating no saturation threshold is established.
 
-## Repository note (flagged for the coordinator)
+## Repository note
 
-The root `.gitignore` ignores `*.pdf` with an allow-list exception only for
-`paper/figures/generated/*.pdf`. The conceptual PDFs are therefore force-added
-(`git add -f`) so the paper builds from a fresh checkout without editing a
-non-owned file. For consistency with `generated/`, the coordinator may prefer to
-add `!paper/figures/conceptual/*.pdf` to the root `.gitignore`.
+The root `.gitignore` explicitly allows both generated quantitative PDFs and
+conceptual PDFs. The four conceptual assets are tracked normally and do not
+require `git add -f`.

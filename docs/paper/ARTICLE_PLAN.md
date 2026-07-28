@@ -20,8 +20,9 @@ also publishes it to a device-wide decrypt ring. Per-CPU workers consume the
 ring in parallel. A later packet can therefore finish before the ordered head.
 The NAPI poll cannot deliver that follower, and it stops at the head while
 pending work may still remain in the shared ring. This is an execution-order
-inversion: the consumer required for delivery is ready to run, but the
-prerequisite work is owned by a different scheduling path.
+inversion: the receive poll has observed the ordering barrier and completes
+without delivery while prerequisite work may remain available through the
+workqueue path.
 
 ## Mechanism
 
