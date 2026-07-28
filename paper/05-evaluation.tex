@@ -78,7 +78,9 @@ the same two hosts concentrated receive work on one queue and delivered
 4.08--4.13 Gb/s.  The hottest CPU was fully busy and approximately 97.6\% of
 its time was softirq.  Adding UDP source and destination ports to the hash
 (\texttt{sdfn}) distributed the tunnels across roughly eight receive cores and
-delivered 8.99 Gb/s (Figure~\ref{fig:steering}).
+delivered 8.99 Gb/s (Figure~\ref{fig:steering}).  The throughput ranges come
+from the committed harness summary; the plotted per-core distribution comes
+from committed CSV evidence.
 
 \begin{figure}[t]
   \centering
@@ -87,9 +89,9 @@ delivered 8.99 Gb/s (Figure~\ref{fig:steering}).
   Stock traffic concentrates on one CPU at about 4.1 Gb/s; port-aware hashing
   distributes work over eight CPUs at about 9.0 Gb/s.}
   \caption{Receive-side CPU distribution under the tested NIC hash settings.
-  Adding UDP ports spreads eight distinct tunnels; it does not split one
-  tunnel's outer five-tuple. Aggregate throughput values are the two-run ranges
-  recorded by the committed harness summary.}
+  Adding UDP ports spreads eight distinct tunnel flows and raises aggregate
+  throughput from 4.08--4.13 to 8.99 Gb/s; it does not split one fixed outer
+  five-tuple.}
   \label{fig:steering}
 \end{figure}
 
@@ -97,8 +99,8 @@ Port-aware hashing therefore addresses a multi-tunnel placement bottleneck.
 It cannot create several RX flows from one tunnel with fixed outer addresses
 and ports.  In the uncapped single-tunnel confirmation, mean softirq
 consumption remained 0.990--0.994 CE across conditions.  That near-one-core
-receive path is the regime in which changing work performed by the NAPI CPU can
-alter the binding limit.
+receive path motivates testing whether changing the work performed by the NAPI
+CPU can raise the throughput ceiling.
 
 \subsection{Wake-Side Mechanism Validation}
 \label{sec:eval-wake}
@@ -180,10 +182,11 @@ Across those conditions, the classifier recorded approximately 150,000 to
 298,000 \textsc{uncrypted}-head episodes per window.  Their repetition means
 ranged from 35 to 94 us, and most observations fell in the 16--128-us bucket
 (Figure~\ref{fig:blocking}).  At most about 1\% exceeded 1 ms; the empty-queue
-class, not the encrypted-head class, carried most of the millisecond tail.
+class, not the \textsc{uncrypted}-head class, carried most of the millisecond
+tail.
 Thus the blocked interval is tens of times larger than the approximately
-1.2-us cost of asking prematurely.  These episode durations delimit a
-scheduling opportunity; they are not packet or application latency.
+1.2-us cost of asking prematurely.  These episode durations delimit a service
+opportunity; they are not packet or application latency.
 
 \begin{figure}[t]
   \centering
@@ -227,9 +230,10 @@ RX/softirq processing approaches one core-equivalent?  The uncapped
 confirmation (Gate A) tests that question directly, and
 it comprises 12 randomized paired blocks.
 Every block contains off, both, steal4, and bsteal4 once in a newly shuffled
-order; all 48 runs use 30-s single-tunnel windows.  The campaign ran on the
-same CloudLab instantiation as the selection study after a controlled reset.
-All knob, structure, raw-identity, per-core, and dmesg gates passed.
+order; bsteal4 combines the wake-side changes with steal4.  All 48 runs use
+30-s single-tunnel windows.  The campaign ran on the same CloudLab
+instantiation as the selection study after a controlled reset.  All knob,
+structure, raw-identity, per-core, and dmesg gates passed.
 
 Figure~\ref{fig:gate-a} displays every paired steal4-minus-off block.  Mean
 throughput increased by 0.0818 Gb/s, or 1.96\%, with bootstrap CI95

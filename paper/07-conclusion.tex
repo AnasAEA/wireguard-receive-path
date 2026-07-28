@@ -3,14 +3,16 @@
 
 WireGuard's parallel decryption and ordered delivery create an execution-order
 inversion: a later packet can finish before the ordered head, and the receive
-poll then stalls with useful decrypt work still pending. We showed that
+path's ordered delivery then stalls while useful decrypt work may remain
+pending. We showed that
 suppressing the premature polls this inversion produces is real but reclaims
 little CPU on the tested hardware, because the entire empty-poll population
-occupies only about two hundredths of a core. The more consequential cost is the
-tens of microseconds delivery spends blocked behind an incomplete head. These
-intervals are much longer than an empty poll and are consistent with delayed
-service of pending decrypt work, although our instrumentation does not isolate
-worker scheduling as the sole cause. \texttt{wg\_steal} targets work still
+occupies only about two hundredths of a core. The longer-lived phenomenon is
+the tens-of-microseconds interval during which delivery remains blocked behind
+an incomplete head. These intervals are much longer than an empty poll and are
+consistent with delayed service of pending decrypt work, although our
+instrumentation does not isolate worker scheduling as the sole cause.
+\texttt{wg\_steal} targets work still
 available in the device-wide ring: the current NAPI/softirq CPU performs a
 bounded steal pass before the poll completes, entirely within WireGuard's
 existing ordering.

@@ -40,10 +40,10 @@ cannot pass an earlier incomplete head.
 
 This is the execution-order inversion of
 Section~\ref{sec:background-inversion}, seen from the implementation side: when
-worker completion order and arrival order differ, the NAPI consumer can be
-runnable yet unable to deliver, while pending decrypt jobs remain in the shared
-device ring.  Those two conditions together define the state the rest of this
-section acts on.
+worker completion order and arrival order differ, an invocation of the NAPI
+consumer can reach an incomplete head and make no delivery progress while
+pending decrypt jobs remain in the shared device ring.  Those two conditions
+together define the state the rest of this section acts on.
 
 \subsection{Detecting an Ordered-Head Stall}
 \label{sec:design-detection}
@@ -80,8 +80,9 @@ bit set immediately reschedules the poll, which observes the same incomplete
 head and does no useful work.  The suppression path clears \textsc{missed},
 executes an ordering barrier, and rechecks the head.  If the head became
 terminal during that window, it restores \textsc{missed}; otherwise the poll
-parks until a later completion schedules it.  This recheck prevents a
-completion racing the clear from being lost.
+completes and the NAPI instance remains unscheduled until a later completion
+schedules it.  This recheck prevents a completion racing the clear from being
+lost.
 
 \paragraph{Producer-side head gating (\texttt{wg\_headwake}).}
 At the completion point, a worker ordinarily requests NAPI execution for every
@@ -89,12 +90,11 @@ packet.  Head gating instead lets the poll publish the packet on which it is
 blocked.  A producer schedules NAPI only when it completes that exact packet,
 or when the poll observed an empty queue and any new packet becomes the head.
 The producer compares the published pointer but never dereferences it.  Three
-elements combine into a two-sided protocol against lost wakeups: store-release
-publication of the packet state, a full barrier, and the poll's
-publish-then-recheck sequence.  Together they are what keeps a completion that
-races a gating decision from leaving the poll parked while its head is
-deliverable.  Error completions remain on the immediate wake path so that
-\textsc{dead} entries are drained.
+elements form a two-sided protocol against lost wakeups: store-release state
+publication, a full barrier, and the poll's publish-then-recheck sequence.
+Together they prevent a gating race from leaving the NAPI instance unscheduled
+after its head becomes deliverable.  Error completions still wake NAPI
+immediately to drain \textsc{dead} entries.
 
 \input{tables/design_knobs}
 
@@ -190,14 +190,15 @@ of budget four.
 \subsection{Implementation Limitations}
 \label{sec:design-limitations}
 
-The prototype trades scheduling delay for synchronous work in softirq context.
-That trade can be favorable when one RX/softirq core is the binding resource,
-but it creates three limitations.  First, a device-wide steal is not
-peer-local, so the blocked peer may perform work that benefits another peer.
-Second, stolen crypto is not represented in NAPI's delivery accounting, which
-weakens the budget's relationship to CPU time.  Third, longer bottom-half
-execution can affect fairness and scheduler latency even when throughput or
-aggregate CPU improves.
+The prototype trades waiting for pending decrypt service for synchronous work
+in softirq context.  The measured cross-regime pattern is consistent with that
+trade producing a detectable payoff as the RX/softirq path approaches its
+processing limit, but the trade creates three limitations.  First, a
+device-wide steal is not peer-local, so the blocked peer's NAPI context may
+perform work that benefits another peer.  Second, stolen crypto is not
+represented in NAPI's delivery accounting, which weakens the budget's
+relationship to CPU time.  Third, longer bottom-half execution can affect
+fairness and scheduler latency even when throughput or aggregate CPU improves.
 
 The implementation is therefore a research prototype.  The experiments test
 specific Linux 5.15, CloudLab c220g2, traffic, and budget configurations.  A

@@ -3,8 +3,9 @@
 
 This section builds the model a reader needs to follow the mechanism. It
 introduces the receive path, the two orderings that collide on it, the
-single-tunnel setting in which the collision binds, and the measurement unit we
-use for CPU. Readers familiar with WireGuard internals may skip to
+single-tunnel setting in which the collision becomes consequential, and the
+measurement unit we use for CPU. Readers familiar with WireGuard internals may
+skip to
 Section~\ref{sec:background-inversion}.
 
 \subsection{WireGuard Receive Processing}
@@ -82,7 +83,7 @@ case.
   \includegraphics[width=\columnwidth]{c2_eoi_timeline.pdf}
   \Description{A timeline with two decrypt lanes and one delivery lane. Packet
   P1 arrives first and P2 second, but P2 finishes decrypting before P1. When
-  P2 completes, the delivery poll runs and finds the head P1 still encrypted, so
+  P2 completes, the delivery poll runs and finds the head P1 still incomplete, so
   it delivers nothing. A shaded interval marks the blocked window that lasts
   until P1 finishes, after which both packets are delivered in order.}
   \caption{Execution-order inversion for two packets of one tunnel. \texttt{P2}
@@ -186,7 +187,7 @@ the mechanism.
   pending decrypt work while ordered delivery is blocked.}
   \caption{Why the investigation moved from suppressing wakes to advancing
   pending work. Removing premature polls is real but cheap; the longer-lived
-  cost is the interval spent blocked behind an incomplete head.}
+  phenomenon is the interval spent blocked behind an incomplete head.}
   \label{fig:investigation}
 \end{figure}
 

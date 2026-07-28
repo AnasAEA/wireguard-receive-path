@@ -17,7 +17,7 @@ ordered head; \texttt{P2} arrives behind it. Both are published to the shared
 decrypt ring, and \texttt{P2} completes before \texttt{P1}. \texttt{P2} is now
 decrypted, but it cannot be delivered: the
 receive poll advances the per-peer queue only from its head, and the head,
-\texttt{P1}, is still encrypted. The poll reaches \texttt{P1}, stops, and
+\texttt{P1}, is still incomplete. The poll reaches \texttt{P1}, stops, and
 delivers nothing, even though ready data waits behind it and pending decrypt
 work may still sit in the shared ring. We call this an execution-order
 inversion. The delivery context has encountered an ordering barrier while
@@ -90,7 +90,7 @@ This paper makes the following contributions.
     ordered-head blocking in WireGuard's parallel receive path
     (Section~\ref{sec:background}, Section~\ref{sec:design-model}).
   \item Instrumentation that separates premature polling from longer-lived
-    encrypted-head waiting, and that quantifies the cost of each
+    incomplete-head waiting, and that quantifies the cost of each
     (Section~\ref{sec:eval-poll-cost}, Section~\ref{sec:eval-blocking}).
   \item \texttt{wg\_steal}, a bounded, ordering-preserving mechanism that lets a
     blocked receive context perform pending decrypt work from the device-wide
