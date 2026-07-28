@@ -34,6 +34,7 @@ Thumbs.db
 report/*.pdf
 *.pdf
 !paper/figures/generated/*.pdf
+!paper/figures/conceptual/*.pdf
 !Documents Read/*.pdf
 !resources/instructions_2526.pdf
 
