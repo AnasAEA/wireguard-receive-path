@@ -29,8 +29,9 @@ disables the wake changes and stealing.  \emph{Both} enables
 \texttt{wg\_supp} and \texttt{wg\_headwake}.  \emph{Steal4} enables only
 \texttt{wg\_steal=4}; \emph{bsteal4} combines both wake changes with steal4.
 Injected decrypt delay and the earlier timer-based trigger are disabled.
-Gate A disables diagnostic counters; Gate B enables them for descriptive
-mechanism accounting.
+The saturated confirmation (Section~\ref{sec:eval-gatea}) disables diagnostic
+counters; the matched-load confirmation (Section~\ref{sec:eval-gateb}) enables
+them for descriptive mechanism accounting.
 
 \paragraph{Metrics.}
 Throughput is received \texttt{iperf3} goodput in the uncapped experiment.
@@ -43,26 +44,35 @@ softirq CE is reported separately as descriptive context.  Module counters
 measure classified ordered-head episodes and pulled jobs, but are not
 inferential endpoints.
 
-\paragraph{Experimental hierarchy and statistics.}
-Mechanism studies and the steal-budget sweep are exploratory or descriptive.
-Budget selection is kept separate from both confirmations.  Each final
-campaign randomizes the four treatments within a block and analyzes
-within-block contrasts.  The saturated campaign declares throughput and total
-busy CPU as co-primary endpoints for steal4 minus off.  Efficiency
-(Gb/s per busy CE) is secondary and derived.  The matched-load campaign
-declares total busy CPU as its single primary endpoint.  We use exact
+\paragraph{Experimental hierarchy.}
+Mechanism studies and the steal-budget sweep are exploratory or descriptive,
+and budget selection is kept separate from both confirmations.  Each
+confirmation declares its endpoints before the run.  The saturated campaign
+declares throughput and total busy CPU as co-primary endpoints for steal4 minus
+off; efficiency (Gb/s per busy CE) is secondary and derived.  The matched-load
+campaign declares total busy CPU as its single primary endpoint.
+
+\paragraph{Paired blocks and statistics.}
+Each final campaign randomizes the four treatments within a block and analyzes
+within-block contrasts.  Pairing matters because a bare-metal receiver drifts
+over a multi-hour campaign: comparing treatments inside a block, where all four
+run close together in a newly shuffled order, cancels drift that the block
+shares, which comparing pooled per-treatment means would not.  We use exact
 two-sided sign-flip tests on paired block differences and 10,000-resample
 paired bootstrap confidence intervals with the analyzer's fixed seed.
-Secondary factorial contrasts use Holm adjustment.  Every final run records
-knob readbacks, module version, raw-result identity, per-core snapshots, and
-new kernel-warning lines; the analyzer rejects incomplete blocks or failed
-validity gates.
+Secondary factorial contrasts use Holm adjustment, which controls the chance
+that any one of several secondary comparisons is a false positive.  Every final
+run records knob readbacks, module version, raw-result identity, per-core
+snapshots, and new kernel-warning lines; the analyzer rejects incomplete blocks
+or failed validity gates.
 
 \subsection{Receive Steering and the Single-Tunnel Bottleneck}
 \label{sec:eval-steering}
 
-We first distinguish aggregate multi-tunnel scaling from the single-tunnel
-problem studied by work stealing.  With the tested NIC's default UDP hash
+Can receive steering alone remove the bottleneck?  We ask this first because
+the answer bounds everything that follows: it separates aggregate multi-tunnel
+scaling from the single-tunnel problem that work stealing
+targets.  With the tested NIC's default UDP hash
 fields (\texttt{sd}, source and destination addresses), eight tunnels between
 the same two hosts concentrated receive work on one queue and delivered
 4.08--4.13 Gb/s.  The hottest CPU was fully busy and approximately 97.6\% of
@@ -93,7 +103,8 @@ alter the binding limit.
 \subsection{Wake-Side Mechanism Validation}
 \label{sec:eval-wake}
 
-The two-sided wake intervention substantially changes poll composition.  In a
+Do the wake-side mechanisms suppress the premature polls they were designed to
+remove?  Poll composition answers this directly.  In a
 15-s peer sweep with port-aware receive steering, the stock wasted-poll
 fraction was 27.0\%, 27.3\%, 26.8\%, and 27.5\% for 8, 16, 32, and 64 peers.
 Enabling both wake mechanisms reduced those values to 14.8\%, 13.8\%, 13.1\%,
@@ -126,7 +137,8 @@ not establish an application-level benefit.
 \subsection{Why Premature Polls Are Too Cheap}
 \label{sec:eval-poll-cost}
 
-Poll counts alone do not reveal their CPU importance.  We therefore summed the
+Removing many polls matters only if the polls were expensive, and poll counts
+alone do not reveal their CPU importance.  We therefore summed the
 duration of receive-poll invocations returning zero with a BPF kretprobe over
 30-s windows.  After excluding cold windows according to the prespecified
 per-cell provenance, a measured wasted poll occupied approximately
@@ -187,7 +199,8 @@ scheduling opportunity; they are not packet or application latency.
 \subsection{Selecting the Steal Budget}
 \label{sec:eval-selection}
 
-An initial four-condition experiment established feasibility: the stealing
+Which budget should enter confirmation?  Before choosing one, an initial
+four-condition experiment established feasibility: the stealing
 path pulled device-ring jobs and reduced classified blocked wall time from
 approximately 9.50 s to 0.44 s per 30-s window.  Because that comparison used
 four repetitions and budget eight, we use it only as mechanism evidence.
@@ -209,7 +222,10 @@ proves global optimality nor supplies the final effect estimate.
 \subsection{Saturated Paired Confirmation}
 \label{sec:eval-gatea}
 
-The uncapped confirmation (Gate A) comprises 12 randomized paired blocks.
+Does stealing improve performance in the uncapped saturated regime, where
+RX/softirq processing approaches one core-equivalent?  The uncapped
+confirmation (Gate A) tests that question directly, and
+it comprises 12 randomized paired blocks.
 Every block contains off, both, steal4, and bsteal4 once in a newly shuffled
 order; all 48 runs use 30-s single-tunnel windows.  The campaign ran on the
 same CloudLab instantiation as the selection study after a controlled reset.
@@ -297,7 +313,8 @@ latency measurements or statistically tested performance endpoints.
 \subsection{Cross-Regime Interpretation}
 \label{sec:eval-cross-regime}
 
-The two confirmations expose different operating contexts.  In the uncapped
+How should the two confirmations be read together?  They expose different
+operating contexts.  In the uncapped
 single-tunnel campaign, condition means for RX softirq occupancy are
 approximately 0.99 CE, and stealing both lowers total CPU and raises the
 throughput ceiling.  At the exactly matched 3.8-Gb/s load, condition means are
