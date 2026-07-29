@@ -16,13 +16,13 @@ we study.
 Closest to our work, \citet{mounah2025} study WireGuard reception under a
 many-client workload and attribute an execution-order inversion to the priority
 relationship between workqueue decryption and NAPI/GRO in softirq. They move
-WireGuard's NAPI/GRO processing into kthreads or workqueues. We keep NAPI in
-softirq and instead let an ordered-head stall service pending decrypt jobs.
-Early receive-path frameworks such as XDP~\cite{hoiland2018xdp} execute
-programmable packet processing in the kernel before the conventional network
-stack; selected traffic can be dropped, transmitted, or redirected early, while
-other traffic can be passed into the stack. Our mechanism instead operates
-inside WireGuard's existing decrypt-and-deliver path.
+that processing into kthreads or workqueues, whereas we keep NAPI in softirq and
+let an ordered-head stall service pending decrypt jobs. Early
+receive-path frameworks such as XDP~\cite{hoiland2018xdp} run programmable
+packet processing in the kernel before the conventional network stack,
+dropping, transmitting, or redirecting selected traffic early and passing the
+rest into the stack. Our mechanism instead operates inside WireGuard's existing
+decrypt-and-deliver path.
 
 \paragraph{NAPI and receive steering.}
 Interrupt mitigation through NAPI is long-standing~\cite{salim2001beyond}, and
@@ -30,10 +30,10 @@ receive-side scaling distributes flows across cores by hashing flow identifiers,
 with software variants and connection-placement schemes improving
 locality~\cite{linux-napi,pesterev2012affinity}. These techniques operate
 \emph{between} flows: they choose which core serves a flow. Under our tested
-outer-flow hashing configuration, one tunnel's fixed five-tuple mapped to one
-queue rather than being divided across queues. Our mechanism is complementary:
-it acts within that tunnel's per-peer RX/NAPI delivery context without changing
-receive steering.
+outer-flow hashing, one tunnel's fixed five-tuple mapped to a single queue
+rather than being split across cores. Our mechanism is complementary: it acts
+within that tunnel's per-peer RX/NAPI delivery context without changing receive
+steering.
 
 \paragraph{Parallel processing with ordered completion.}
 Reconciling parallel execution with ordered output is a recurring kernel

@@ -112,11 +112,10 @@ case.
     stealing exploits.
 \end{enumerate}
 
-We call this pattern head-of-line blocking under an execution-order inversion.
-Two points are worth stating plainly, because both guard against a natural
-misreading. First, stock WireGuard handles \texttt{P2} correctly: holding a
-ready follower behind an incomplete head is exactly what ordered delivery
-requires, not a bug. Second, the measurements do not decompose the interval
+We call this head-of-line blocking under an execution-order inversion. Two
+points guard against a natural misreading. First, stock WireGuard handles
+\texttt{P2} correctly: holding a ready follower behind an incomplete head is
+exactly what ordered delivery requires, not a bug. Second, the measurements do not decompose the interval
 into queueing, worker scheduling, and cryptographic execution time. They show a
 longer-lived incomplete-head interval while decrypt work may still be pending
 in the shared ring. This is the service opportunity that our mechanism targets.
@@ -156,12 +155,11 @@ wasted-poll fraction from about 27\% to 13--15\%, and the share they remove
 grows as decryption is slowed, which is consistent with the intended mechanism.
 
 Yet we detect no throughput or aggregate-CPU benefit from removing premature
-polls on this hardware. Summing the duration of every empty poll over a
-measurement window shows that the entire stock population occupies only about
-$0.02$ core-equivalents (Section~\ref{sec:eval-poll-cost}). The wake-side
-changes remove many events, but the measured CPU scale is small. This is a
-genuine result rather than a failed fix: it locates the cost, and it redirects
-attention to a different quantity.
+polls on this hardware. Over a measurement window, the summed duration of all
+empty polls is only about $0.02$ core-equivalents
+(Section~\ref{sec:eval-poll-cost}). The wake-side changes remove many events,
+but the measured CPU scale is small. This is a genuine result rather than a
+failed fix: it locates the cost and redirects attention to a different quantity.
 
 That quantity is the time delivery spends \emph{blocked} behind an incomplete
 head. A per-episode classifier that separates empty-queue stalls from
@@ -216,7 +214,7 @@ the mechanism.
 \subsection{Measuring Receive-Side CPU}
 \label{sec:background-ce}
 
-Throughput alone cannot show where receive-side cost goes, so we report CPU in
+Throughput alone cannot show where receive-side cost goes, so we report it in
 \emph{core-equivalents} (CE). One core-equivalent represents one CPU core busy
 continuously over the measurement interval; four CE can mean four continuously
 busy cores or an equivalent aggregate occupancy spread across more cores. We

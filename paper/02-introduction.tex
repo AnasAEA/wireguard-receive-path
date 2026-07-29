@@ -39,18 +39,17 @@ universal claim about every possible steering configuration or deployment.
 Because a completed non-head packet wakes the receive poll, an inversion
 produces polls that run before the head is ready and deliver nothing.
 Suppressing those premature wakes is a natural first step. Related work moved
-WireGuard's NAPI/GRO stage from softirq into kthreads or workqueues to address a
-priority imbalance in a many-peer receive pipeline~\cite{mounah2025}. We instead
-implemented two composable wake-side changes that remove premature wakes
-directly. They reduce the wasted-poll fraction substantially, from about 27\%
-to 13--15\% across peer counts, and their effect strengthens as decryption is
-made slower, which is consistent with acting on the inversion. Direct
-accounting, however, shows the reclaimed work is small: the entire population
-of wasted polls occupies only about two hundredths of a core on the tested
-hardware. The wake-side changes remove many events, but each event is cheap, so
-we detect no throughput or aggregate-CPU benefit from them on this platform.
-The changes are real and they work as intended; they are simply not where the
-detectable cost lives here.
+WireGuard's NAPI/GRO stage from softirq into kthreads or
+workqueues~\cite{mounah2025}, addressing a priority imbalance in a many-peer
+receive path. We instead implemented two composable wake-side changes that
+remove premature wakes directly. They cut the wasted-poll fraction from about
+27\% to 13--15\% across peer counts, and their effect strengthens as decryption
+slows, consistent with acting on the inversion. Direct accounting, however,
+shows the reclaimed work is small: the entire population of wasted polls
+occupies only about two hundredths of a core on the tested hardware. Each
+removed event is cheap, so we detect no throughput or aggregate-CPU benefit on
+this platform. The wake-side changes are real and work as intended; they are
+simply not where the detectable cost lives.
 
 The quantity that matters is not how often the poll fires early, but how long
 delivery stays blocked behind an incomplete head. Classified instrumentation
@@ -70,15 +69,15 @@ bypassed.
 
 We evaluate a bounded budget of four jobs per stealing pass in two paired
 confirmations on 10-GbE CloudLab hardware. In the uncapped saturated
-single-tunnel regime, RX/softirq processing was near one full core-equivalent.
-Stealing raised throughput by 1.96\% and reduced total busy CPU by 3.66\%;
-these were the two co-primary endpoints. At an exactly matched delivered load
-near 3.8~Gb/s, no favorable CPU effect was detected: the estimate was
-$-1.17\%$ and favorable in 3/8 blocks, with CI95
-$[-0.245,+0.134]$~core-equivalents. Descriptive mechanism counters show that
-the classified blocked-head count fell by approximately 98.7\% while the
-stealing path pulled about 2.32 million jobs per measurement window. The
-mechanism therefore remained active even where its aggregate-CPU effect was not
+single-tunnel regime, where RX/softirq processing was near one full
+core-equivalent, stealing raised throughput by 1.96\% and reduced total busy CPU
+by 3.66\%, the two co-primary endpoints. At an exactly matched delivered load near 3.8~Gb/s, no
+favorable CPU effect was detected: the estimate was $-1.17\%$ (CI95
+$[-0.245,+0.134]$ core-equivalents), favorable in 3/8 blocks. Descriptive
+mechanism
+counters show the classified blocked-head count fell by approximately 98.7\%
+while the stealing path pulled about 2.32 million jobs per measurement window,
+so the mechanism remained active even where its aggregate-CPU effect was not
 detectable. This cross-regime pattern is consistent with stealing becoming
 measurable as the pinned receive path approaches its binding limit. It does not
 establish a saturation threshold or a treatment-by-saturation interaction, and
@@ -90,7 +89,7 @@ This paper makes the following contributions.
     ordered-head blocking in WireGuard's parallel receive path
     (Section~\ref{sec:background}, Section~\ref{sec:design-model}).
   \item Instrumentation that separates premature polling from longer-lived
-    incomplete-head waiting, and that quantifies the cost of each
+    incomplete-head waiting and quantifies the cost of each
     (Section~\ref{sec:eval-poll-cost}, Section~\ref{sec:eval-blocking}).
   \item \texttt{wg\_steal}, a bounded, ordering-preserving mechanism that lets a
     blocked receive context perform pending decrypt work from the device-wide
