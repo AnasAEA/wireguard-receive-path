@@ -449,6 +449,13 @@ def figure_wake_cost() -> None:
                 series = [v[idx] for v in cost[(d, cond)]]
                 x = a2.sx(xi + off)
                 m = st.mean(series)
+                if len(series) > 1:
+                    # Tie a multi-window cell to its mean bar. After the
+                    # provenance correction only one cell holds two windows,
+                    # and an unconnected bar sitting between them reads as a
+                    # stray mark rather than as their summary.
+                    f.line(x, a2.sy(min(series)), x, a2.sy(max(series)),
+                           color, 0.6)
                 f.line(x - 7, a2.sy(m), x + 7, a2.sy(m), color, 1.3)
                 for k, dx in enumerate(dodge(series, 0.16, ymax * 0.05)):
                     f.marker(a2.sx(xi + off + dx), a2.sy(series[k]), color,
@@ -461,8 +468,8 @@ def figure_wake_cost() -> None:
         "(a) is exploratory: all five repetitions per cell, with median and "
         "interquartile range.",
         "(b) and (c) are descriptive: points follow the documented per-cell "
-        "load-comparability rule; durations include kretprobe overhead and "
-        "are upper bounds.",
+        "load-comparability rule (one window per cell; two for both at 0 µs); "
+        "durations include kretprobe overhead and are upper bounds.",
         "No inferential interval is implied anywhere in this figure."])
     f.save()
     print(f"V2-5  {f.width:.0f}x{f.height:.0f}  -> v2_wake_cost.pdf")
