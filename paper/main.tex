@@ -16,16 +16,27 @@
 
 \author{Anas Ait El Hadj}
 \affiliation{%
-  \institution{Univ. Grenoble Alpes, CNRS, Grenoble INP, LIG}
+  \institution{Inria, KrakOS team (LIG)}
   \city{Grenoble}
   \country{France}
 }
-\author{Alain Tchana}
-\affiliation{%
-  \institution{Univ. Grenoble Alpes, CNRS, Grenoble INP, LIG}
-  \city{Grenoble}
-  \country{France}
+\email{anas.ait-el-hadj@grenoble-inp.org}
+\renewcommand{\shortauthors}{Anas Ait El Hadj}
+
+\makeatletter
+\let\paper@mkauthors\@mkauthors
+\renewcommand{\@mkauthors}{%
+  \paper@mkauthors
+  \global\setbox\mktitle@bx=\vbox{%
+    \unvbox\mktitle@bx
+    \vspace{-\bigskipamount}
+    \centering
+    {\small\textbf{Supervised by:} Alain Tchana and Andr\'e Freyssinet\par}
+    {\small Inria, KrakOS team (LIG)\par}
+    \bigskip
+  }%
 }
+\makeatother
 
 \begin{document}
 
