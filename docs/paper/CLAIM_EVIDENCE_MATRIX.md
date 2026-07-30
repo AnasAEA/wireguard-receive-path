@@ -26,6 +26,18 @@ All paths are repository-relative. `CE` means core-equivalent.
 | C20 | No latency conclusion is supported. | `fixedload_smoke_20260717_030207*` | `94f8271` | Withdrawal in `9afc149` | Invalid/withdrawn | One broken smoke | The preliminary latency experiment was invalid; no latency claim is made. | Any comparative latency result. | Threats |
 | C21 | Production safety is not established. | `soak_20260710_0349.csv`; `soak_20260715_0530.csv`; dmesg sidecars | `d0ea83b`, `384e6ab` | `35142b6`, `2b272ac` | Descriptive soak evidence | Tested kernel/topologies only | No relevant failure was observed in the tested soaks. | The implementation is production-safe. | Limitations |
 
+## V3 absolute-throughput and operating-point additions
+
+These rows add the two values required by the v3 planning audit. They retain
+the existing endpoint hierarchy: saturated `iperf3` goodput remains the
+declared throughput endpoint, while the cross-campaign `wg0` ratio is optional
+descriptive context.
+
+| ID | Claim | Source path | Calculation | Status | Permitted wording | Forbidden stronger wording |
+|---|---|---|---|---|---|---|
+| C22 | Saturated absolute throughput means are 4.1650 Gb/s for `off` and 4.2469 Gb/s for `steal4`. | `data/cloudlab/confirm_20260716_090437.analysis.txt` (condition-mean table); underlying `data/cloudlab/confirm_20260716_090437.csv`; metric definition in `scripts/cloudlab/measure_confirm.sh` | The committed analyzer averages its `gbps` field over the 12 complete blocks for each condition and reports `off=4.1650` and `steal4=4.2469`. Round only for prose: 4.17 and 4.25 Gb/s. The separately paired treatment contrast remains +0.0818 Gb/s (+1.96%). | Confirmatory co-primary context; absolute condition means for the declared `iperf3` goodput endpoint. Raw commit `fc9fd60`; analysis commit `87fb8d4`. | “Mean saturated `iperf3` goodput was 4.17 Gb/s with `off` and 4.25 Gb/s with `steal4`.” | Do not call this close to the 10-GbE wire limit, a universal WireGuard ceiling, or an effect at all loads. Do not substitute the exploratory +4.15% estimate. |
+| C23 | The matched-load campaign ran at about 87% of the saturated `off` delivered rate when both sides use the same `wg0` receive-byte metric. | `data/cloudlab/fixedload_cpu_20260718_024625.csv`; `data/cloudlab/confirm_20260716_090437.csv`; metric definitions in `scripts/cloudlab/measure_fixedload.sh` and `scripts/cloudlab/measure_confirm.sh` | Both scripts compute `delta(wg0 rx_bytes) * 8 / (T1-T0) / 1e9`. The committed CSV means are 3.801659375 Gb/s (`load_window_gbps`, 32 matched windows) and 4.371608333 Gb/s (`rx_window_gbps`, 12 saturated `off` windows). Their ratio is 0.869624881, reported without false precision as about 87%. | Optional descriptive operating-point comparison, not an endpoint and not an interaction test. Raw commits `63b125a` and `fc9fd60`; analysis commits `f50dd08` and `87fb8d4`. | “The matched load was about 87% of the delivered rate the same tunnel reached uncapped, measured the same way from `wg0` receive bytes.” | Do not report about 91%; that divides matched `wg0` rate by saturated `iperf3` goodput. Do not promote `rx_window_gbps` to a primary endpoint or infer a threshold, causality, or interaction. |
+
 ## Confirmation hierarchy
 
 - Gate A throughput and total busy CPU are co-primary endpoints.
