@@ -6,10 +6,10 @@ shared device ring. The wake mechanisms cut premature polls from about 27\% to
 about 0.02 core-equivalents (CE). This shifted the investigation to the longer
 incomplete-head interval.
 
-We introduce \texttt{wg\_steal}, which lets the current NAPI/softirq CPU
-synchronously consume and decrypt up to four available device-ring jobs per
-stealing pass. Normal workers continue in parallel, and completed packets still
-pass through WireGuard's per-peer ordered queue.
+We introduce \texttt{wg\_steal}. The current NAPI/softirq CPU synchronously
+consumes and decrypts up to four available device-ring jobs per stealing pass.
+Normal workers continue in parallel, and completed packets still pass through
+WireGuard's per-peer ordered queue.
 
 We evaluate \texttt{wg\_steal=4} on two 10-GbE CloudLab servers with randomized
 paired blocks. In the uncapped saturated single-tunnel regime, stealing
