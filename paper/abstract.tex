@@ -1,22 +1,23 @@
 WireGuard decrypts a tunnel's packets in parallel but delivers them in per-peer
 arrival order. Each packet is published both to a per-peer ordered queue and to
 a device-wide decrypt ring, so decryption can complete out of order. When a
-later packet finishes before the ordered head, the receive poll stalls at that
-incomplete head, wasting the receive core bound to a single tunnel while pending
-decrypt jobs remain in the ring.
+later packet finishes before an incomplete ordered head, a receive-poll
+invocation can make no delivery progress while decrypt jobs may still be
+pending in the shared ring.
 
-We present \texttt{wg\_steal}, a bounded mechanism for this stall. When ordered
-delivery blocks on an incomplete head, the current NAPI/softirq context
-synchronously consumes and decrypts a bounded number of jobs from the ring, at
-most four per stealing pass. Normal decrypt workers continue in parallel, and
-delivery still advances only through the existing per-peer ordered queue.
+We present \texttt{wg\_steal}, a bounded mechanism for servicing this pending
+work. When ordered delivery blocks on an incomplete head, the current
+NAPI/softirq context can synchronously consume and decrypt up to four
+successfully available jobs from the device-wide ring per stealing pass.
+Normal decrypt workers continue in parallel, and delivery still advances only
+through the existing per-peer ordered queue.
 
 We evaluate \texttt{wg\_steal=4} on two 10-GbE CloudLab servers using paired,
 randomized blocks. In the uncapped saturated single-tunnel regime, stealing
 raised throughput by 1.96\% and reduced total busy CPU by 3.66\%, the two
 co-primary endpoints. At a matched load near 3.8~Gb/s, no favorable CPU effect
 was detected; the estimated contrast was $-1.17\%$ (CI95 $[-0.245,+0.134]$
-core-equivalents). This pattern is consistent with a detectable payoff as the
-pinned receive path approaches its processing limit; it establishes no
-saturation threshold, causal effect, or formal interaction test. We make no
-user-visible latency claim.
+core-equivalents). The cross-regime pattern is consistent with a detectable
+payoff as the pinned receive path approaches its processing limit, but it does
+not establish a threshold, a causal saturation effect, or a formal interaction.
+We make no user-visible latency claim.
