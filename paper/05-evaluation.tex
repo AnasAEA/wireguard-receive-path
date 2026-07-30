@@ -5,296 +5,197 @@
 
 \subsection{Experimental Setup and Methodology}
 \label{sec:evaluation-methodology}
-
-\paragraph{Testbed.}
-The experiments use two bare-metal CloudLab c220g2 nodes: one load generator and
-one instrumented receiver.  Each node has two Intel Xeon E5-2660 v3 sockets
-(20 physical cores and 40 hardware threads in total) and an Intel X520 10-GbE
-interface.  The receiver exposes 40 RX queues through the \texttt{ixgbe}
-driver.  It runs Ubuntu 22.04 with Linux 5.15.0-177 and an out-of-tree
-WireGuard module rebuilt from pristine Ubuntu 5.15 source plus the five-file
-implementation overlay described in Section~\ref{sec:design}.  The final
-work-stealing campaigns use the same audited module build; every run records
-its exact source version.
-
-The generator creates network namespaces and WireGuard peers, sends through the
-physical link, and drives receiver-side \texttt{iperf3} servers.  Multi-tunnel
-experiments use distinct UDP ports; the confirmation experiments use four
-parallel TCP streams inside one WireGuard tunnel.  Thus the latter remains one
-outer five-tuple even though its inner workload contains several streams.
-
-\paragraph{Treatments.}
-We use a $2\times2$ treatment structure in the final campaigns.  \emph{Off}
-disables the wake changes and stealing.  \emph{Both} enables
-\texttt{wg\_supp} and \texttt{wg\_headwake}.  \emph{Steal4} enables only
-\texttt{wg\_steal=4}; \emph{bsteal4} combines both wake changes with steal4.
-Injected decrypt delay and the earlier timer-based trigger are disabled.
-The saturated confirmation (Section~\ref{sec:evaluation-saturated}) disables diagnostic
-counters; the matched-load confirmation (Section~\ref{sec:evaluation-matched}) enables
-them for descriptive mechanism accounting.
-
-\paragraph{Metrics.}
-Throughput is received \texttt{iperf3} goodput in the uncapped experiment.
-The matched-load experiment instead computes delivered rate from the change in
-\texttt{wg0} receive bytes over exactly the CPU measurement interval.  CPU
-snapshots come from \texttt{/proc/stat} for all 40 logical CPUs.  We report
-\emph{core-equivalents} (CE): 1 CE means one CPU core was busy continuously
-over the measurement window.  Total busy CE sums busy time across all CPUs;
-softirq CE is reported separately as descriptive context.  Module counters
-measure classified ordered-head episodes and pulled jobs, but are not
-inferential endpoints.
-
-\paragraph{Experimental hierarchy.}
-Mechanism studies and the steal-budget sweep are exploratory or descriptive,
-and budget selection is kept separate from both confirmations.  Each
-confirmation declares its endpoints before the run.  The saturated campaign
-declares throughput and total busy CPU as co-primary endpoints for steal4 minus
-off; efficiency (Gb/s per busy CE) is secondary and derived.  The matched-load
-campaign declares total busy CPU as its single primary endpoint.
-
-\paragraph{Paired blocks and statistics.}
-Each final campaign randomizes the four treatments within a block and analyzes
-within-block contrasts.  Pairing matters because a bare-metal receiver drifts
-over a multi-hour campaign: comparing treatments inside a block, where all four
-run close together in a newly shuffled order, cancels drift that the block
-shares, which comparing pooled per-treatment means would not.  We use exact
-two-sided sign-flip tests on paired block differences and 10,000-resample
-paired bootstrap confidence intervals with the analyzer's fixed seed.
-Secondary factorial contrasts use Holm adjustment, which controls the chance
-that any one of several secondary comparisons is a false positive.  Every final
-run records knob readbacks, module version, raw-result identity, per-core
-snapshots, and new kernel-warning lines; the analyzer rejects incomplete blocks
-or failed validity gates.
-
-\subsection{Receive Steering and the Single-Tunnel Bottleneck}
-\label{sec:eval-steering}
-
-We first isolate the effect of receive steering. This separates aggregate
-multi-tunnel placement from the single-tunnel problem that work stealing
-targets. With the tested NIC's default UDP hash
-fields (\texttt{sd}, source and destination addresses), eight tunnels between
-the same two hosts concentrated receive work on one queue and delivered
-4.08--4.13 Gb/s.  The hottest CPU was fully busy and approximately 97.6\% of
-its time was softirq.  Adding UDP source and destination ports to the hash
-(\texttt{sdfn}) distributed the tunnels across roughly eight receive cores and
-delivered 8.99 Gb/s (Figure~\ref{fig:steering}).  The throughput ranges come
-from the committed harness summary; the plotted per-core distribution comes
-from committed CSV evidence.
-
-Port-aware hashing therefore addresses a multi-tunnel placement bottleneck.
-It cannot create several RX flows from one tunnel with fixed outer addresses
-and ports.  In the uncapped single-tunnel confirmation, mean softirq
-consumption remained 0.990--0.994 CE across conditions.  That near-one-core
-receive path motivates testing whether changing the work performed by the NAPI
-CPU can raise the throughput ceiling.
-
-\subsection{Wake-Side Mechanism Validation}
-\label{sec:eval-wake}
-
-We next test whether the wake-side mechanisms remove the premature polls they
-target. Poll composition provides the direct check. In a
-15-s peer sweep with port-aware receive steering, the stock wasted-poll
-fraction was 27.0\%, 27.3\%, 26.8\%, and 27.5\% for 8, 16, 32, and 64 peers.
-Enabling both wake mechanisms reduced those values to 14.8\%, 13.8\%, 13.1\%,
-and 14.4\%, respectively.  The reduction is real but does not increase with
-peer count in this real-NIC setup.
-
-To test whether the intervention responds to the interval during which the
-head remains incomplete, we injected 0, 1, 2, 5, or 10 us of busy-wait delay
-per decrypt.  The capped generator delivered approximately 0.96--1.05 Gb/s;
-we do not treat its nominal 2-Gb/s setting as delivered load.  Across five
-repetitions per cell, the median stock wasted fraction remained near
-33--35\%.  The both treatment reduced it from 34.4\% to 15.2\% at native cost
-and from 34.6\% to 3.8\% at 10 us (Figure~\ref{fig:wake-cost}a).  The removed
-fraction increased monotonically from 56\% to 89\% across the tested doses.
-The dose response is consistent with the wake paths acting on premature polls;
-it does not establish an application-level benefit.
-
-\subsection{Why Premature Polls Are Too Cheap}
+% Transitional aliases for references in the scaffold Introduction.
+% Writer A removes these references during integration.
 \label{sec:eval-poll-cost}
-
-Direct accounting then tests whether those removed events are expensive. Poll
-counts alone do not reveal their CPU importance, so we summed the
-duration of receive-poll invocations returning zero with a BPF kretprobe over
-30-s windows.  After excluding cold windows according to the prespecified
-per-cell provenance, a measured wasted poll occupied approximately
-1.14--1.36 us.  Probe overhead makes this an upper-bound estimate of the
-uninstrumented function. The lower endpoint comes from a non-cold,
-lower-volume window retained only for per-poll timing; the aggregate comparison
-uses the load-comparable windows in Figure~\ref{fig:wake-cost}c.
-
-At native decrypt cost, stock executed 483,116 wasted polls whose measured
-duration summed to 656.7 ms.  That population consumed 0.0219 CE over the
-window.  At the 10-us injected delay, a comparable stock window consumed
-0.0231 CE.  Figure~\ref{fig:wake-cost}(b,c) contrasts per-poll duration with the
-aggregate budget.  The wake treatment can remove many events yet the complete
-stock population occupies only about two hundredths of a core.  This scale is
-consistent with the absence of a clear throughput or aggregate-CPU payoff in
-the wake-mechanism campaigns, but it does not prove that the wake changes are
-redundant.
-
-\subsection{Characterizing Ordered-Head Blocking}
 \label{sec:eval-blocking}
 
-The small empty-poll cost redirected the measurement toward the interval behind
-a known \textsc{uncrypted} head. The in-module classifier separates
-empty-queue episodes from episodes opened on an \textsc{uncrypted} head. We use the
-spread-guaranteed rerun with three 30-s repetitions at native, 5-us, and 10-us
-decrypt delay.
+\paragraph{Testbed and workloads.}
+We use two bare-metal CloudLab c220g2 nodes, one as the traffic generator and
+one as the instrumented receiver. Each node has Intel Xeon E5-2660 v3
+processors with 40 hardware threads and an Intel X520 10-GbE interface. The
+receiver uses the \texttt{ixgbe} driver on Ubuntu 22.04, Linux 5.15.0-177, and
+an audited out-of-tree WireGuard module. Traffic crosses the physical link.
+Multi-tunnel tests assign distinct UDP ports to the tunnels. The confirmation
+workload carries four inner TCP streams inside one WireGuard tunnel, so all
+four streams still share one fixed outer five-tuple.
 
-Across those conditions, the classifier recorded approximately 150,000 to
-298,000 \textsc{uncrypted}-head episodes per window.  Their repetition means
-ranged from 35 to 94 us, and most observations fell in the 16--128-us bucket
-(Figure~\ref{fig:blocking}).  At most about 1\% exceeded 1 ms; the empty-queue
-class, not the \textsc{uncrypted}-head class, carried most of the millisecond
-tail.
-The blocked interval is therefore tens of times larger than the approximately
-1.2-us cost of asking prematurely. These episode durations characterize
-receive-path blocking; they are not packet or application latency.
+\paragraph{Treatments.}
+The final campaigns compare four treatments. \texttt{off} disables the two
+wake changes and stealing. \texttt{both} enables \texttt{wg\_supp} and
+\texttt{wg\_headwake}. \texttt{steal4} enables only
+\texttt{wg\_steal=4}. \texttt{bsteal4} combines the wake changes with
+\texttt{wg\_steal=4}. Injected decrypt delay is disabled in both
+confirmations.
+
+\paragraph{Measurements and outcomes.}
+The saturated confirmation measures received \texttt{iperf3} goodput. The
+matched-load confirmation measures delivered rate from the change in
+\texttt{wg0} receive bytes over the exact CPU window. Per-CPU snapshots cover
+all 40 logical CPUs. We report CPU cost in core-equivalents (CE), using the
+definition introduced in Section~\ref{sec:diagnosis}; total busy CE is the
+aggregate CPU outcome, while softirq CE provides receive-context information.
+Mechanism counters are lightweight descriptive measurements rather than
+statistically tested outcomes.
+
+The saturated confirmation has two primary outcomes: throughput and total busy
+CPU. Efficiency in Gb/s per busy CE is derived from those values and remains
+secondary. The matched-load confirmation has one primary outcome, total busy
+CPU. The mechanism studies reported in Section~\ref{sec:diagnosis} and the
+budget sweep below explain behavior and parameter selection; they do not
+replace either confirmation.
+
+\paragraph{Paired design and statistics.}
+Bare-metal performance drifts during a long campaign. Each block therefore
+runs all four treatments close together in a newly randomized order. We compare
+treatments within a block so that drift shared by the four nearby runs largely
+cancels.
+
+The formal analysis uses within-block treatment contrasts and exact two-sided
+sign-flip tests, which compare the observed paired mean with every possible
+sign assignment under the null. We report paired-bootstrap confidence
+intervals from 10,000 resamples with a fixed analyzer seed. Secondary contrast
+families use Holm adjustment to control the chance that any one of several
+secondary comparisons is a false positive.
+
+Every accepted run records knob readbacks and the module source version. The
+analyzers require complete paired blocks, valid workloads, exact measurement
+windows, complete CPU snapshots, and no relevant kernel warning. A failed
+check rejects the affected block rather than leaving an unmatched observation.
 
 \subsection{Selecting the Steal Budget}
 \label{sec:evaluation-budget}
 
-We chose the confirmation budget in two exploratory steps. First, a
-four-condition experiment established feasibility: the stealing
-path pulled device-ring jobs and reduced classified blocked wall time from
-approximately 9.50 s to 0.44 s per 30-s window.  Because that comparison used
-four repetitions and budget eight, we use it only as descriptive validation.
+A preliminary four-condition experiment established that the path was
+feasible: with budget eight, stealing pulled device-ring jobs and reduced
+classified blocked wall time from approximately 9.50~s to 0.44~s per 30-s
+window. The experiment had four repetitions, so we use it only as a mechanism
+check.
 
-We selected the final budget in a separate uncapped single-tunnel sweep:
-values 0, 1, 2, 4, 8, and 16, each with five shuffled 20-s repetitions.
-Table~\ref{tab:steal-sweep} reports the exploratory means relative to off.
-Each value was compared with off using an exact independent permutation test
-with 252 allocations; the five throughput comparisons used a Bonferroni
-threshold of 0.01.  Budget four was the only value whose throughput comparison
-passed that threshold: +4.15\%, $p=0.0079$.  Its CPU estimate was -3.20\%
-($p=0.0159$), and its derived efficiency estimate was +7.60\%
-($p=0.0079$).  We selected four because it combined the largest observed
-throughput and efficiency means with a small per-pass bound.  The sweep neither
-proves global optimality nor supplies the final effect estimate.
+We then swept budgets 0, 1, 2, 4, 8, and 16 in an uncapped single-tunnel
+workload, with five shuffled 20-s repetitions per value.
+Table~\ref{tab:steal-sweep} reports the exploratory means relative to budget
+zero. Each nonzero value was compared with zero by an exact independent
+permutation test over 252 allocations. The five throughput comparisons used a
+Bonferroni threshold of 0.01.
+
+Budget four had the largest observed throughput and efficiency means while
+retaining a small per-pass bound. Relative to zero, the throughput effect was
++4.15\% ($p=0.0079$), the total-busy-CPU effect was $-3.20\%$
+($p=0.0159$), and the derived-efficiency effect was +7.60\%
+($p=0.0079$). These are exploratory selection results, not a claim of global
+optimality.
+
+The exploratory sweep observed +4.15\% for budget four and used that result
+partly to select the budget. The later randomized paired campaign was a
+separate confirmation and produced the main estimate of +1.96\%. Selecting the
+best observed budget can make the exploratory estimate look larger; the two
+values are not contradictory.
 
 \input{tables/steal_sweep}
 
-\subsection{Saturated Paired Confirmation}
+\subsection{Saturated Confirmation}
 \label{sec:evaluation-saturated}
 
-The uncapped confirmation (Gate A) tests stealing in the saturated regime,
-where RX/softirq processing approaches one core-equivalent. It comprises 12
-randomized paired blocks.
-Every block contains off, both, steal4, and bsteal4 once in a newly shuffled
-order; bsteal4 combines the wake-side changes with steal4.  All 48 runs use
-30-s single-tunnel windows.  The campaign ran on the same CloudLab
-instantiation as the selection study after a controlled reset.  All knob,
-structure, raw-identity, per-core, and dmesg gates passed.
+The saturated campaign contains 12 randomized paired blocks. Each block runs
+\texttt{off}, \texttt{both}, \texttt{steal4}, and \texttt{bsteal4} once, in a
+newly shuffled order. This gives 48 complete 30-s windows. The campaign ran on
+the same CloudLab instantiation after a controlled reset, and all workload,
+configuration, source-version, completeness, and kernel-warning checks passed.
 
-Figure~\ref{fig:saturated} displays every paired steal4-minus-off block.  Mean
-throughput increased by 0.0818 Gb/s, or 1.96\%, with bootstrap CI95
-[+0.0343,+0.1297] Gb/s.  Nine of 12 blocks were favorable and the exact
-two-sided sign-flip test gives $p=0.0103$.  Mean total busy CPU fell by
-0.1757 CE, or 3.66\%, with CI95 [-0.2038,-0.1459] CE.  All 12 blocks were
-favorable and the exact test reaches its two-sided resolution floor,
-$p=0.000488$.  Both declared co-primary endpoints therefore pass in the
-favorable direction.
+Mean saturated \texttt{iperf3} goodput was 4.1650~Gb/s under \texttt{off} and
+4.2469~Gb/s under \texttt{steal4}. In rounded terms, the receiver delivered
+4.17~Gb/s off and 4.25~Gb/s with \texttt{steal4}. The paired increase was
++0.0818~Gb/s, or +1.96\%, with CI95
+$[+0.0343,+0.1297]$~Gb/s and exact $p=0.0103$. Nine of 12 blocks were
+favorable.
+
+The paired total-busy-CPU difference was $-0.1757$~CE, or $-3.66\%$, with
+CI95 $[-0.2038,-0.1459]$~CE and exact $p=0.000488$. All 12 blocks were
+favorable. The two primary outcomes therefore move together: the mechanism
+delivers more traffic while consuming less total CPU.
 
 \input{floats/fig07-saturated}
 
-The secondary derived efficiency increased by 0.0506 Gb/s/CE, or 5.83\%,
-with CI95 [+0.0427,+0.0582], favorable in all 12 blocks
-($p=0.000488$).  It is not a third primary endpoint.  In the Holm-adjusted
-composition family, both minus off showed no detected throughput effect
-(-0.13\%, raw $p=0.6035$) and a small detected CPU reduction
-(-0.62\%, Holm $p=0.0322$).  No incremental throughput, CPU, or efficiency
-effect was detected for bsteal4 over steal4.  Those non-detections neither
-establish treatment equivalence nor make the wake mechanisms redundant.
+The secondary efficiency result was +0.0506~Gb/s/CE, or +5.83\%, with CI95
+$[+0.0427,+0.0582]$, exact $p=0.000488$, and 12/12 favorable blocks.
+Efficiency is secondary, not a third primary outcome.
+
+The wake-only \texttt{both}-minus-\texttt{off} comparison found no throughput
+effect ($-0.13\%$, raw $p=0.6035$) and a small total-CPU reduction
+($-0.62\%$, Holm-adjusted $p=0.0322$). No incremental throughput, CPU, or
+efficiency effect was detected for \texttt{bsteal4} over \texttt{steal4}.
+These non-detections do not establish equivalence or redundancy.
 
 \input{tables/confirmation_results}
 
-\subsection{Matched-Load CPU Confirmation}
+\subsection{Matched-Load Confirmation}
 \label{sec:evaluation-matched}
 
-The matched-load confirmation (Gate B) isolates total CPU at equal delivered
-traffic. It removes the invalid closed-loop latency probe and runs in CPU-only
-mode. Eight randomized blocks provide 32 complete
-60-s windows.  The application cap is 3.58 Gb/s, calibrated so that delivered
-inner traffic measured from \texttt{wg0} receive bytes targets 3.8 Gb/s over
-the exact CPU window.
+The matched-load campaign holds delivered traffic nearly constant and compares
+total CPU. It runs in CPU-only mode, with eight randomized blocks and 32
+complete 60-s windows. An application cap of 3.58~Gb/s targets 3.8~Gb/s of
+inner traffic, measured from \texttt{wg0} receive bytes over the exact CPU
+window.
 
-All validity gates passed.  Individual delivered loads span
-3.8012--3.8027 Gb/s; the maximum target deviation is approximately 0.071\%,
-and the worst required within-block paired mismatch is 0.0316\%.  These values
-are far inside the predeclared 5\% absolute and 1.5\% paired gates.
-The artifact set contains 1,280 unique block/position/CPU tuples, exactly 32
-raw \texttt{iperf3} JSON files, no Sockperf file, and no relevant dmesg record.
+Delivered loads span 3.8012--3.8027~Gb/s. The maximum deviation from the target
+is 0.071\%, and the worst required within-block paired mismatch is 0.0316\%.
+All prespecified load, configuration, completeness, source-version, and
+kernel-warning checks passed.
 
-Figure~\ref{fig:matched} shows both the load check and all eight primary paired
-CPU differences.  The steal4-minus-off mean is -0.047 CE (-1.17\%), with
-CI95 [-0.245,+0.134] CE.  Three of eight blocks favor steal4 and the exact
-test gives $p=0.6562$.  We therefore detect no favorable total-CPU effect at
-the tested matched load.  The interval includes both a moderate saving and a
-small cost, so the experiment does not establish equivalence or absence of an
-effect.  No secondary contrast was detected after Holm adjustment.
+The primary \texttt{steal4}-minus-\texttt{off} contrast is $-0.047$~CE, or
+$-1.17\%$, with CI95 $[-0.245,+0.134]$~CE and exact $p=0.6562$. Three of
+eight blocks are favorable. The interval contains both a possible CPU saving
+and a possible CPU cost. This experiment therefore does not show equivalence
+or absence of an effect. It provides boundary evidence for the demonstrated
+benefit rather than a failed version of the saturated test.
 
 \input{floats/fig08-matched}
 
-Descriptive counters show that the mechanism still activated below the
-uncapped ceiling.  In the two conditions without wake suppression, the mean
-classified \textsc{uncrypted}-head count fell from approximately 743,942 per
-window with off to 10,021 with steal4, a 98.7\% reduction.  Steal4 pulled
-approximately 2.32 million decrypt jobs per window.  These counters demonstrate
-mechanism activation and a changed blocked-head population; they are not
-latency measurements or statistically tested performance endpoints.
+The descriptive counters confirm that the code path ran and changed internal
+behavior. The mean incomplete-head count fell from approximately 743,942 to
+10,021 per window, a 98.7\% reduction, while stealing pulled approximately
+2.32 million jobs per window. These counters are not statistically tested
+performance outcomes or latency measurements.
 
-\subsection{Cross-Regime Interpretation}
+\subsection{Interpreting the Two Operating Points}
 \label{sec:evaluation-comparison}
 
-The two confirmations cover different operating contexts. In the uncapped
-single-tunnel campaign, condition means for RX softirq occupancy are
-approximately 0.99 CE, and stealing both lowers total CPU and raises the
-throughput ceiling.  At the exactly matched 3.8-Gb/s load, condition means are
-approximately 0.81--0.86 softirq CE; classified blocking is almost eliminated,
-but the total-CPU contrast is not detected.
+The saturated confirmation ran with RX softirq occupancy of approximately
+0.98--0.99~CE. At that point throughput rose and total busy CPU fell. In the
+matched-load confirmation, RX softirq occupancy was approximately
+0.81--0.86~CE. Stealing remained active, but a favorable total-CPU effect was
+not detected.
 
-This pattern tracks the pinned RX/softirq core nearing its service ceiling:
-the stolen work appears to pay off where that core has least headroom. It does
-not formally establish a saturation-by-treatment interaction: the campaigns have
-different load controls, block counts, durations, and diagnostic settings.
-Nor does it establish saturation as the cause of the different estimates or
-an exclusive operating threshold for the treatment.
+For a like-for-like view of load, the matched delivered \texttt{wg0} rate is
+about 87\% of the saturated \texttt{off} \texttt{wg0} rate. Both sides of this
+ratio use receive bytes from \texttt{wg0}; it does not compare that byte rate
+with the saturated campaign's primary \texttt{iperf3} goodput endpoint.
 
-\subsection{Limitations and Threats to Validity}
+Together, the results are consistent with the mechanism becoming valuable
+when the pinned receive context has little processing headroom. The two
+campaigns were not designed as a formal interaction test, so they cannot prove
+that saturation caused the different estimates.
+
+\subsection{Scope and Remaining Validation}
 \label{sec:evaluation-scope}
 
-\paragraph{External validity.}
-Measurements cover one server class, 10-GbE NIC family, Linux 5.15 module, and
-small set of tunnel/load configurations.  Receive hashing and scheduler costs
-can differ on other NICs and kernels.  The original steering throughput
-summary is preserved as committed experimental documentation rather than its
-machine-readable harness output; the per-core CSV evidence is committed.
+The experiments cover one server class, one NIC family, Linux 5.15, and one
+main single-tunnel workload. Both confirmations ran on the same CloudLab
+instantiation after controlled resets, so they are not independent fresh-node
+replications. Broader kernels, workloads, hardware, and receive-queue
+configurations remain untested.
 
-\paragraph{Replication and dependence.}
-Randomized blocks control temporal drift within each campaign, but Gate A and
-Gate B ran on the same CloudLab instantiation after controlled resets.  They
-are paired confirmations, not independent fresh-node replications.  The
-cross-regime comparison is descriptive rather than a pooled or factorial
-interaction test.
+The diagnostic counters are lightweight and descriptive. They show internal
+behavior, not exact concurrent counts or performance endpoints. A closed-loop
+Sockperf latency experiment was invalid because loss could stop the probe and
+give treatments different valid durations; we withdrew it. The paper therefore
+reports no user-visible latency result. The campaigns and soaks also provide no
+production-safety result.
 
-\paragraph{Instrumentation.}
-The cost probe adds overhead, so its per-poll duration is an upper bound.
-Diagnostic arrays are racy global counters suitable for ratios and
-order-of-magnitude descriptive checks. Gate A disables them; Gate B enables
-them uniformly, but only off and steal4 have comparable classifier semantics
-because the wake treatments also change episode formation.
+Further validation should examine fairness across peers, explicit time and
+work accounting, and the effects of longer softirq execution. It also needs
+loss-tolerant latency experiments and coverage across more kernel versions,
+NICs, CPUs, workloads, and queueing configurations.
 
-\paragraph{Latency.}
-A preliminary loaded-tunnel smoke used closed-loop UDP Sockperf.  An unanswered
-packet could freeze the probe, producing condition-dependent valid durations
-and insufficient p99.9 support.  Those distributions are withdrawn.  We make
-no user-visible latency claim; an open-loop or loss-tolerant study is required.
-
-\paragraph{Safety and fairness.}
-The campaigns and two 15-minute stealing soaks recorded no relevant kernel
-warning, tunnel collapse, or lost handshake.  This did not reveal a reliability
-problem in the tested regimes, but it is not proof of production safety.
-Synchronous softirq crypto is not charged to NAPI's delivery budget, and this
-study does not quantify per-peer fairness or scheduler-latency effects.
 \par\endgroup
