@@ -1,12 +1,9 @@
 \section{Background and Motivation}
 \label{sec:background}
 
-This section builds the model a reader needs to follow the mechanism. It
-introduces the receive path, the two orderings that collide on it, the
-single-tunnel setting in which the collision becomes consequential, and the
-measurement unit we use for CPU. Readers familiar with WireGuard internals may
-skip to
-Section~\ref{sec:background-inversion}.
+We first describe the receive path and the two orderings that meet there. We
+then explain why their interaction matters in the tested single-tunnel setting
+and define the CPU measure used in the evaluation.
 
 \subsection{WireGuard Receive Processing}
 \label{sec:background-recv}
@@ -20,21 +17,17 @@ poll method processes a batch. NAPI processing usually runs in software
 interrupt context and the poll method cannot sleep; if work remains after its
 budget is exhausted, the instance is polled again.
 
-WireGuard adds decryption between the NIC and the network stack, and it uses two
-distinct structures to do so (Figure~\ref{fig:recv-overview}). When a data
-packet arrives, WireGuard appends it to a \emph{per-peer ordered queue} in
-arrival order and marks it \textsc{uncrypted}. It also publishes the same packet
-to a \emph{device-wide decrypt ring}, a single lock-protected ring shared by the
-whole WireGuard device~\cite{wireguard-linux}. Per-CPU \emph{decrypt workers}
-consume the ring in parallel, authenticate and decrypt each packet with
-ChaCha20-Poly1305~\cite{rfc8439}, and mark it \textsc{crypted}, or
-\textsc{dead} on failure. The enqueue path selects a CPU in round-robin order
-and queues that CPU's per-CPU work item, but it does not reserve the packet for
-that worker. Once scheduled, workers consume the next available elements from
-the same shared ring and may drain several of them. Thus, the ring is the
-device-wide source of decrypt jobs, while the per-peer queue records the order
-in which packets may \emph{leave}. The ring does not preserve packet order, and
-it never needs to, because ordering is the per-peer queue's responsibility.
+WireGuard inserts decryption between the NIC and the network stack and uses two
+structures for different purposes (Figure~\ref{fig:recv-overview}). On arrival,
+a data packet enters a \emph{per-peer ordered queue} in arrival order and is
+marked \textsc{uncrypted}. The same packet is also published to a
+\emph{device-wide decrypt ring} shared by the WireGuard
+device~\cite{wireguard-linux}. Per-CPU \emph{decrypt workers} consume that ring
+in parallel, authenticate and decrypt packets with
+ChaCha20-Poly1305~\cite{rfc8439}, and mark each one \textsc{crypted}, or
+\textsc{dead} on failure. The ring supplies decrypt jobs; the per-peer queue
+records the order in which packets may leave. Section~\ref{sec:design-model}
+gives the scheduling and ownership details needed by our mechanism.
 
 \begin{figure}[t]
   \centering
@@ -62,14 +55,13 @@ order in which decrypt operations finish, and it is not fixed by arrival.
 Because per-CPU workers consume a shared ring, consecutive packets of one
 tunnel may be processed concurrently and can complete in either order.
 
-Delivery, however, is strictly ordered. The per-peer queue has exactly one
+Delivery, however, remains ordered. The per-peer queue has exactly one
 consumer, the tunnel's RX/NAPI poll. The poll examines the \emph{ordered head},
-the next packet the queue is allowed to release, and removes it only after an
-acquire load observes a terminal state: a \textsc{crypted} head proceeds to the
-network stack, and a \textsc{dead} head is drained. An \textsc{uncrypted} head
-stops the poll. A later packet that has already completed cannot pass an
-incomplete head, because releasing it would deliver the tunnel's packets out of
-order.
+the next packet the queue may release. A \textsc{crypted} head proceeds to the
+network stack, a \textsc{dead} head is drained, and an \textsc{uncrypted} head
+stops the poll. A completed follower cannot pass an incomplete head because
+doing so would violate the delivery order maintained by this WireGuard receive
+path.
 
 \subsection{Execution-Order Inversion}
 \label{sec:background-inversion}
@@ -94,31 +86,18 @@ case.
   \label{fig:eoi-timeline}
 \end{figure}
 
-\begin{enumerate}
-  \item Packet \texttt{P1} arrives first and becomes the ordered head.
-  \item Packet \texttt{P2} arrives second and is queued behind it.
-  \item Both packets are published to the device ring, and per-CPU decrypt work
-    is scheduled.
-  \item The decrypt operation for \texttt{P2} finishes first, so \texttt{P2} becomes
-    \textsc{crypted} while \texttt{P1} is still \textsc{uncrypted}.
-  \item \texttt{P2} is ready, but it cannot be delivered: it sits behind the
-    incomplete head \texttt{P1}.
-  \item The receive poll reaches \texttt{P1}, observes \textsc{uncrypted}, and
-    stops without delivering anything.
-  \item Meanwhile, pending decrypt jobs may still remain in the device-wide
-    ring, including \texttt{P1}'s own job if no worker has claimed it yet.
-  \item The poll has observed the stall and will complete unless the head
-    becomes ready. Pending ring work is the opportunity that bounded work
-    stealing exploits.
-\end{enumerate}
+In the example, \texttt{P1} arrives first and becomes the ordered head.
+\texttt{P2} arrives next but completes decryption first. The poll cannot release
+\texttt{P2}; it reaches the still-\textsc{uncrypted} \texttt{P1} and makes no
+delivery progress. Decrypt jobs may meanwhile remain pending in the
+device-wide ring, including \texttt{P1}'s job if no worker has claimed it.
 
-We call this head-of-line blocking under an execution-order inversion. Two
-points guard against a natural misreading. First, stock WireGuard handles
-\texttt{P2} correctly: holding a ready follower behind an incomplete head is
-exactly what ordered delivery requires, not a bug. Second, the measurements do not decompose the interval
-into queueing, worker scheduling, and cryptographic execution time. They show a
-longer-lived incomplete-head interval while decrypt work may still be pending
-in the shared ring. This is the service opportunity that our mechanism targets.
+We call this head-of-line blocking under an execution-order inversion. Holding
+\texttt{P2} is correct, not a WireGuard error. Our measurements also do not
+divide the incomplete-head interval into queueing, worker scheduling, and
+cryptographic execution time. They establish a longer-lived interval during
+which decrypt work may still be pending, which motivates the intervention in
+Section~\ref{sec:design}.
 
 \subsection{Receive Steering and the Single-Tunnel Bottleneck}
 \label{sec:background-steering}
@@ -140,7 +119,7 @@ while its per-peer ordered queue had one NAPI consumer. We did not evaluate
 alternative software steering or queueing configurations for dividing that
 work. In the uncapped single-tunnel experiments, RX/softirq processing stayed
 near one core-equivalent across conditions. This is consistent with the pinned
-receive path approaching its binding limit, and motivates changing the work
+receive path approaching its processing limit and motivates changing the work
 that this context can perform.
 
 \subsection{From Premature Wakes to Pending Decrypt Work}
@@ -156,11 +135,10 @@ Section~\ref{sec:design-wake}, cut the wasted-poll fraction from about 27\% to
 consistent with the intended mechanism.
 
 Yet we detect no throughput or aggregate-CPU benefit from removing premature
-polls on this hardware. Over a measurement window, the summed duration of all
-empty polls is only about $0.02$ core-equivalents
-(Section~\ref{sec:eval-poll-cost}). The wake-side changes remove many events,
-but the measured CPU scale is small. This is a genuine result rather than a
-failed fix: it locates the cost and redirects attention to a different quantity.
+polls on this hardware. Over a measurement window, all measured empty polls
+together occupy only about $0.02$ core-equivalents
+(Section~\ref{sec:eval-poll-cost}). The wake mechanisms work as intended, but
+the events they remove are cheap on this receiver.
 
 That quantity is the time delivery spends \emph{blocked} behind an incomplete
 head. A per-episode classifier that separates empty-queue stalls from
@@ -169,13 +147,11 @@ microseconds, with means of roughly 35--94~us
 (Section~\ref{sec:eval-blocking}). These intervals are much longer than an
 empty poll and are consistent with delayed service of pending decrypt work;
 the classifier does not identify worker scheduling as the sole cause.
-Figure~\ref{fig:investigation} summarizes the reasoning: premature polls are
-real but cheap, whereas the blocked interval is longer-lived and is where a
-direct intervention can act. Bounded work stealing is that intervention. Rather
-than merely avoiding a wake, it services pending jobs from the shared decrypt
-ring while ordered delivery is blocked. Figure~\ref{fig:steal-panels} contrasts
-the stock stall with a stealing pass; Section~\ref{sec:design-steal} specifies
-the mechanism.
+Figure~\ref{fig:investigation} summarizes the resulting shift in focus. Bounded
+work stealing acts during the longer blocked interval by servicing pending
+jobs from the shared decrypt ring. Figure~\ref{fig:steal-panels} contrasts the
+stock path with one stealing pass; Section~\ref{sec:design-steal} specifies the
+mechanism.
 
 \begin{figure}[t]
   \centering

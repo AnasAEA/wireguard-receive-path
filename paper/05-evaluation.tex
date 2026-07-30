@@ -69,10 +69,9 @@ or failed validity gates.
 \subsection{Receive Steering and the Single-Tunnel Bottleneck}
 \label{sec:eval-steering}
 
-Can receive steering alone remove the bottleneck?  We ask this first because
-the answer bounds everything that follows: it separates aggregate multi-tunnel
-scaling from the single-tunnel problem that work stealing
-targets.  With the tested NIC's default UDP hash
+We first isolate the effect of receive steering. This separates aggregate
+multi-tunnel placement from the single-tunnel problem that work stealing
+targets. With the tested NIC's default UDP hash
 fields (\texttt{sd}, source and destination addresses), eight tunnels between
 the same two hosts concentrated receive work on one queue and delivered
 4.08--4.13 Gb/s.  The hottest CPU was fully busy and approximately 97.6\% of
@@ -105,8 +104,8 @@ CPU can raise the throughput ceiling.
 \subsection{Wake-Side Mechanism Validation}
 \label{sec:eval-wake}
 
-Do the wake-side mechanisms suppress the premature polls they were designed to
-remove?  Poll composition answers this directly.  In a
+We next test whether the wake-side mechanisms remove the premature polls they
+target. Poll composition provides the direct check. In a
 15-s peer sweep with port-aware receive steering, the stock wasted-poll
 fraction was 27.0\%, 27.3\%, 26.8\%, and 27.5\% for 8, 16, 32, and 64 peers.
 Enabling both wake mechanisms reduced those values to 14.8\%, 13.8\%, 13.1\%,
@@ -121,8 +120,8 @@ repetitions per cell, the median stock wasted fraction remained near
 33--35\%.  The both treatment reduced it from 34.4\% to 15.2\% at native cost
 and from 34.6\% to 3.8\% at 10 us (Figure~\ref{fig:wake-delay}).  The removed
 fraction increased monotonically from 56\% to 89\% across the tested doses.
-This is mechanism evidence that the wake paths act on premature polls; it does
-not establish an application-level benefit.
+The dose response is consistent with the wake paths acting on premature polls;
+it does not establish an application-level benefit.
 
 \begin{figure}[t]
   \centering
@@ -139,8 +138,8 @@ not establish an application-level benefit.
 \subsection{Why Premature Polls Are Too Cheap}
 \label{sec:eval-poll-cost}
 
-Removing many polls matters only if the polls were expensive, and poll counts
-alone do not reveal their CPU importance.  We therefore summed the
+Direct accounting then tests whether those removed events are expensive. Poll
+counts alone do not reveal their CPU importance, so we summed the
 duration of receive-poll invocations returning zero with a BPF kretprobe over
 30-s windows.  After excluding cold windows according to the prespecified
 per-cell provenance, a measured wasted poll occupied approximately
@@ -171,10 +170,9 @@ redundant.
 \subsection{Characterizing Ordered-Head Blocking}
 \label{sec:eval-blocking}
 
-The cost measurement motivated a different question: how long is delivery
-blocked behind a head known to be \textsc{uncrypted}, rather than how long one
-unsuccessful poll executes?  The in-module classifier separates empty-queue
-episodes from episodes opened on an \textsc{uncrypted} head.  We use the
+The small empty-poll cost redirected the measurement toward the interval behind
+a known \textsc{uncrypted} head. The in-module classifier separates
+empty-queue episodes from episodes opened on an \textsc{uncrypted} head. We use the
 spread-guaranteed rerun with three 30-s repetitions at native, 5-us, and 10-us
 decrypt delay.
 
@@ -184,9 +182,9 @@ ranged from 35 to 94 us, and most observations fell in the 16--128-us bucket
 (Figure~\ref{fig:blocking}).  At most about 1\% exceeded 1 ms; the empty-queue
 class, not the \textsc{uncrypted}-head class, carried most of the millisecond
 tail.
-Thus the blocked interval is tens of times larger than the approximately
-1.2-us cost of asking prematurely.  These episode durations delimit a service
-opportunity; they are not packet or application latency.
+The blocked interval is therefore tens of times larger than the approximately
+1.2-us cost of asking prematurely. These episode durations characterize
+receive-path blocking; they are not packet or application latency.
 
 \begin{figure}[t]
   \centering
@@ -202,11 +200,11 @@ opportunity; they are not packet or application latency.
 \subsection{Selecting the Steal Budget}
 \label{sec:eval-selection}
 
-Which budget should enter confirmation?  Before choosing one, an initial
+We chose the confirmation budget in two exploratory steps. First, a
 four-condition experiment established feasibility: the stealing
 path pulled device-ring jobs and reduced classified blocked wall time from
 approximately 9.50 s to 0.44 s per 30-s window.  Because that comparison used
-four repetitions and budget eight, we use it only as mechanism evidence.
+four repetitions and budget eight, we use it only as descriptive validation.
 
 We selected the final budget in a separate uncapped single-tunnel sweep:
 values 0, 1, 2, 4, 8, and 16, each with five shuffled 20-s repetitions.
@@ -225,10 +223,9 @@ proves global optimality nor supplies the final effect estimate.
 \subsection{Saturated Paired Confirmation}
 \label{sec:eval-gatea}
 
-Does stealing improve performance in the uncapped saturated regime, where
-RX/softirq processing approaches one core-equivalent?  The uncapped
-confirmation (Gate A) tests that question directly, and
-it comprises 12 randomized paired blocks.
+The uncapped confirmation (Gate A) tests stealing in the saturated regime,
+where RX/softirq processing approaches one core-equivalent. It comprises 12
+randomized paired blocks.
 Every block contains off, both, steal4, and bsteal4 once in a newly shuffled
 order; bsteal4 combines the wake-side changes with steal4.  All 48 runs use
 30-s single-tunnel windows.  The campaign ran on the same CloudLab
@@ -271,9 +268,9 @@ establish treatment equivalence nor make the wake mechanisms redundant.
 \subsection{Matched-Load CPU Confirmation}
 \label{sec:eval-gateb}
 
-The matched-load confirmation (Gate B) asks the narrower question ``same
-delivered bytes, less total CPU?''  It removes the invalid closed-loop latency
-probe and runs in CPU-only mode.  Eight randomized blocks provide 32 complete
+The matched-load confirmation (Gate B) isolates total CPU at equal delivered
+traffic. It removes the invalid closed-loop latency probe and runs in CPU-only
+mode. Eight randomized blocks provide 32 complete
 60-s windows.  The application cap is 3.58 Gb/s, calibrated so that delivered
 inner traffic measured from \texttt{wg0} receive bytes targets 3.8 Gb/s over
 the exact CPU window.
@@ -317,8 +314,7 @@ latency measurements or statistically tested performance endpoints.
 \subsection{Cross-Regime Interpretation}
 \label{sec:eval-cross-regime}
 
-How should the two confirmations be read together?  They expose different
-operating contexts.  In the uncapped
+The two confirmations cover different operating contexts. In the uncapped
 single-tunnel campaign, condition means for RX softirq occupancy are
 approximately 0.99 CE, and stealing both lowers total CPU and raises the
 throughput ceiling.  At the exactly matched 3.8-Gb/s load, condition means are
@@ -326,7 +322,7 @@ approximately 0.81--0.86 softirq CE; classified blocking is almost eliminated,
 but the total-CPU contrast is not detected.
 
 This pattern is consistent with the stolen work producing a detectable payoff
-as the pinned RX/softirq core approaches its binding limit.  It does not
+as the pinned RX/softirq core approaches its processing limit. It does not
 formally establish a saturation-by-treatment interaction: the campaigns have
 different load controls, block counts, durations, and diagnostic settings.
 Nor does it establish saturation as the cause of the different estimates or
@@ -352,7 +348,7 @@ interaction test.
 \paragraph{Instrumentation.}
 The cost probe adds overhead, so its per-poll duration is an upper bound.
 Diagnostic arrays are racy global counters suitable for ratios and
-order-of-magnitude mechanism evidence.  Gate A disables them; Gate B enables
+order-of-magnitude descriptive checks. Gate A disables them; Gate B enables
 them uniformly, but only off and steal4 have comparable classifier semantics
 because the wake treatments also change episode formation.
 

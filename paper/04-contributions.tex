@@ -3,30 +3,23 @@
 \begingroup
 \setlength{\emergencystretch}{1.5em}
 
-Section~\ref{sec:background} left ordered delivery stopped at an incomplete
-head while decrypt work could still remain pending in the shared ring.  This
-section specifies what we changed at that point.  We describe two kinds of
-intervention, and the distinction between them organizes the section.  Wake-side
-mechanisms change \emph{when} the receive poll runs; bounded work stealing
-changes which context can service pending decrypt work while delivery is
-blocked.  We first state the execution model precisely
-(Section~\ref{sec:design-model}) and show how a stall is detected
-(Section~\ref{sec:design-detection}), then present the wake-side mechanisms and
-why they cannot service pending work (Section~\ref{sec:design-wake}), and then
-the stealing mechanism with its ownership, ordering, and budget arguments
-(Sections~\ref{sec:design-steal}--\ref{sec:design-budget}).
+Our interventions act when ordered delivery reaches an incomplete head while
+decrypt work may remain in the shared ring. Wake-side mechanisms change
+\emph{when} the receive poll runs; bounded work stealing changes which context
+can service pending decrypt work. We first define the execution model and stall
+condition, then describe the wake mechanisms and the stealing path. The final
+subsections establish ownership, order preservation, and the budget bound.
 
 \subsection{Receive-Path Execution Model}
 \label{sec:design-model}
 
-We restate the two structures of Section~\ref{sec:background-recv} at the
-precision the mechanism requires.  On receive, a data packet is appended to a
-per-peer \emph{ordered queue} and marked \textsc{uncrypted}, then published to
-a device-wide decrypt ring.  The ring feeds per-CPU workers from WireGuard's
-cryptographic workqueue, and it may hold packets from any peer attached to that
-WireGuard device.  A worker consumes a ring entry, authenticates and decrypts
-it, and changes its state to \textsc{crypted}, or to \textsc{dead} on
-failure~\cite{wireguard-linux,linux-workqueue}.
+The mechanism operates on two existing WireGuard structures. On receive, a
+data packet is appended to a per-peer \emph{ordered queue} and marked
+\textsc{uncrypted}, then published to a device-wide decrypt ring. The ring
+feeds per-CPU workers from WireGuard's cryptographic workqueue and may contain
+packets from any peer attached to that device. A worker consumes a ring entry,
+authenticates and decrypts it, and changes its state to \textsc{crypted}, or to
+\textsc{dead} on failure~\cite{wireguard-linux,linux-workqueue}.
 
 These two queues deliberately enforce different constraints.  The device ring
 allows workers to decrypt independent packets in parallel.  The per-peer queue
@@ -108,10 +101,8 @@ missing prerequisite.
 \subsection{Bounded Receive-Side Work Stealing}
 \label{sec:design-steal}
 
-Servicing shared pending work is what bounded work stealing does.  The
-blocked poll is the one context that has already observed the stall, and it has
-no delivery work to do until the head completes; the mechanism gives it
-something useful to do with that interval.
+Bounded work stealing lets the context that observed the stall service shared
+pending work. Until the head completes, that poll has no packet it may deliver.
 
 \texttt{wg\_steal} acts after the normal delivery loop reaches an
 \textsc{uncrypted} head and before the poll completes.  If the treatment is
@@ -191,9 +182,11 @@ of budget four.
 \label{sec:design-limitations}
 
 The prototype trades waiting for pending decrypt service for synchronous work
-in softirq context.  The measured cross-regime pattern is consistent with that
-trade producing a detectable payoff as the RX/softirq path approaches its
-processing limit, but the trade creates three limitations.  First, a
+in softirq context. The uncapped campaign detected a payoff from that trade;
+the matched-load campaign did not. This difference is consistent with a
+detectable payoff as the RX/softirq path approaches its processing limit, but
+the comparison is descriptive rather than causal. The trade also creates three
+limitations. First, a
 device-wide steal is not peer-local, so the blocked peer's NAPI context may
 perform work that benefits another peer.  Second, stolen crypto is not
 represented in NAPI's delivery accounting, which weakens the budget's
