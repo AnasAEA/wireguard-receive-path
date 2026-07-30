@@ -1,0 +1,548 @@
+#!/usr/bin/env python3
+"""Build the v2 quantitative figures (V2-4 .. V2-8) from committed evidence.
+
+Every plotted number is read from `data/cloudlab/` at generation time and every
+headline value in the article is re-derived and asserted here, so the build
+fails rather than drifting away from the text. Nothing is typed in by hand,
+smoothed, resampled, or dropped.
+
+What is deliberately *not* changed from paper-rc1: the source files, the
+filters, the grouping, the aggregation, the confidence intervals, the treatment
+labels, and the experimental status of every panel. The redesign is layout and
+encoding only. The one display change with any interpretive weight is recorded
+in docs/paper/V2_FIGURE_MAPPING.md under V2-5.
+
+Usage:  python3 scripts/paper/make_figures_v2.py --all
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import re
+import statistics as st
+from collections import defaultdict
+from pathlib import Path
+
+from v2_style import (BOLD, COLOR, FONT, FULL, GRID, INK, MID, PEND, SHAPE,
+                      STEAL, STOCK, SZ_BODY, SZ_NOTE, SZ_PANEL, SZ_TICK, WAKE,
+                      WHITE, Axes, Fig, Rect, ROOT, W_BORDER, W_GRID, W_REF,
+                      gutter_for, tint, tw)
+
+DATA = ROOT / "data" / "cloudlab"
+OUT = ROOT / "paper" / "figures" / "generated"
+
+DASH_ZERO = (2.6, 2.0)
+DASH_TGT = (1.0, 2.0)
+
+
+# ---------------------------------------------------------------- helpers
+def read_csv(path: Path) -> list[dict[str, str]]:
+    with path.open(newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
+
+
+def require(cond: bool, msg: str) -> None:
+    if not cond:
+        raise SystemExit(f"evidence check failed: {msg}")
+
+
+def close(actual: float, expected: float, tol: float, name: str) -> None:
+    require(abs(actual - expected) <= tol,
+            f"{name}: expected {expected}, observed {actual}")
+
+
+def percentile(values: list[float], q: float) -> float:
+    o = sorted(values)
+    pos = (len(o) - 1) * q
+    lo, hi = int(pos // 1), min(int(pos // 1) + 1, len(o) - 1)
+    frac = pos - lo
+    return o[lo] * (1 - frac) + o[hi] * frac
+
+
+STAT_RE = re.compile(
+    r"^\s+(\S+)\s+n=(\d+)\s+mean\s+([-+\d.]+)\s+\(([-+\d.]+)%\)\s+"
+    r"median\s+\S+\s+CI95\s+\[([-+\d.]+),([-+\d.]+)\]\s+"
+    r"\+(\d+)/-(\d+)/0:(\d+)\s+p=([\d.]+)")
+FLOOR_RE = re.compile(r"p floor with (\d+) blocks:\s*\d+/\d+\s*=\s*([\d.]+)")
+
+
+def parse_analysis(path: Path, metric: str,
+                   contrast: str = "steal4-off") -> dict:
+    """Pull one contrast out of a committed analyzer report.
+
+    The analyzer prints p to four decimals, which collapses the exact
+    sign-flip resolution floor to "0.0005". The floor itself is printed in the
+    report header, so the exact value the article quotes (0.000488) is derived
+    from the file rather than hard-coded.
+    """
+    text = path.read_text(encoding="utf-8").replace("\N{MINUS SIGN}", "-")
+    floor = None
+    m = FLOOR_RE.search(text)
+    if m:
+        floor = float(m.group(2))
+    section, out = None, None
+    for line in text.splitlines():
+        if line and not line.startswith(" ") and "within-block paired deltas" in line:
+            section = line.split(" ", 1)[0]
+        hit = STAT_RE.match(line)
+        if hit and section == metric and hit.group(1) == contrast:
+            out = {"n": int(hit.group(2)), "mean": float(hit.group(3)),
+                   "pct": float(hit.group(4)), "lo": float(hit.group(5)),
+                   "hi": float(hit.group(6)), "pos": int(hit.group(7)),
+                   "neg": int(hit.group(8)), "zero": int(hit.group(9)),
+                   "p": float(hit.group(10))}
+    require(out is not None, f"cannot parse {metric}/{contrast} from {path}")
+    if floor is not None and abs(out["p"] - floor) < 5e-5:
+        out["p_exact"] = f"{floor:.6f}".rstrip("0")
+    else:
+        out["p_exact"] = f"{out['p']:.4f}"
+    return out
+
+
+def paired_table(path: Path, n_blocks: int):
+    rows = read_csv(path)
+    table = {}
+    for row in rows:
+        key = (int(row["block"]), row["cond"])
+        require(key not in table, f"duplicate paired row {key} in {path}")
+        table[key] = row
+    blocks = sorted({k[0] for k in table})
+    require(len(blocks) == n_blocks,
+            f"{path} has {len(blocks)} blocks, expected {n_blocks}")
+    for b in blocks:
+        got = {c for bb, c in table if bb == b}
+        require(got == {"off", "both", "steal4", "bsteal4"},
+                f"block {b} conditions: {got}")
+    return table, blocks
+
+
+def deltas(table, blocks, metric, treat="steal4", base="off"):
+    return [float(table[(b, treat)][metric]) - float(table[(b, base)][metric])
+            for b in blocks]
+
+
+def dodge(values: list[float], span: float, tol: float) -> list[float]:
+    """Deterministic horizontal offsets that keep coincident points countable.
+
+    Random jitter was what made paper-rc1's clusters uncountable. Points within
+    `tol` of each other are spread symmetrically across `span`; the mapping is
+    a pure function of the data, so the figure is reproducible.
+    """
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    offs = [0.0] * len(values)
+    group: list[int] = []
+
+    def flush(g):
+        if len(g) < 2:
+            if g:
+                offs[g[0]] = 0.0
+            return
+        step = span / (len(g) - 1)
+        for j, idx in enumerate(g):
+            offs[idx] = -span / 2 + j * step
+
+    for i in order:
+        if group and abs(values[i] - values[group[-1]]) <= tol:
+            group.append(i)
+        else:
+            flush(group)
+            group = [i]
+    flush(group)
+    return offs
+
+
+def panel_boxes(n: int, ytick_sets: list[list[str]], y0: float, y1: float,
+                gap: float = 28.0, left: float = 2.0,
+                right: float = 6.0) -> list[Rect]:
+    """Equal-width plot rectangles, each with its own measured left gutter.
+
+    This is the structural fix for paper-rc1's worst recurring defect: a
+    panel's rotated y-axis title landing inside its left-hand neighbour. Each
+    gutter is reserved from the panel's own share of the width, so a title
+    physically cannot reach the previous panel.
+    """
+    gutters = [gutter_for(s) for s in ytick_sets]
+    plot_w = (FULL - left - right - sum(gutters) - (n - 1) * gap) / n
+    require(plot_w > 40, "panel width collapsed; shorten tick labels")
+    boxes, x = [], left
+    for g in gutters:
+        boxes.append(Rect(x + g, y0, x + g + plot_w, y1, "panel"))
+        x += g + plot_w + gap
+    return boxes
+
+
+def endpoint_caption(f: Fig, box: Rect, letter: str, title: str) -> None:
+    """Panel label and a short subject line, on a baseline shared by all
+    panels. No effect sizes here -- those live in the caption and Table 3."""
+    r = f.text(box.x0 - gutter_for([""]) + 2, box.y1 + 15, f"({letter})",
+               SZ_PANEL, INK, BOLD, "nw")
+    f.text(r.x1 + 5, box.y1 + 15, title, SZ_BODY, INK, FONT, "nw")
+
+
+def draw_ci_band(f: Fig, ax: Axes, lo: float, hi: float, mean: float,
+                 color=STEAL) -> None:
+    f.c.saveState()
+    f.c.setFillColor(tint(color, 16))
+    f.c.rect(ax.box.x0, ax.sy(lo), ax.box.w, ax.sy(hi) - ax.sy(lo),
+             stroke=0, fill=1)
+    f.c.restoreState()
+    f.line(ax.box.x0, ax.sy(0), ax.box.x1, ax.sy(0), INK, W_REF, DASH_ZERO)
+    f.line(ax.box.x0, ax.sy(mean), ax.box.x1, ax.sy(mean), color, 1.2)
+
+
+def paired_panel(f: Fig, ax: Axes, values: list[float], summary: dict,
+                 favourable: str, yticks, ylabel: str, xlabel: str) -> None:
+    """One paired-difference panel.
+
+    Sign is read from the zero line and from marker fill (filled = favourable),
+    never from hue: paper-rc1 coloured unfavourable blocks orange, which is the
+    `off` treatment's colour everywhere else in the figure set.
+    """
+    ax.set_tick_labels(yticks)
+    ax.draw([(i + 1, str(i + 1)) for i in range(len(values))], yticks,
+            xlabel, ylabel)
+    draw_ci_band(f, ax, summary["lo"], summary["hi"], summary["mean"])
+    for i, v in enumerate(values, 1):
+        good = v > 0 if favourable == "up" else v < 0
+        f.line(ax.sx(i), ax.sy(0), ax.sx(i), ax.sy(v), MID, 0.65)
+        f.marker(ax.sx(i), ax.sy(v), STEAL, "circle", 2.9, fill=good)
+    n_fav = sum((v > 0) if favourable == "up" else (v < 0) for v in values)
+    # place the mean label on the side away from zero, so a mean that sits
+    # close to zero (Gate B) cannot collide with the zero line
+    label = f"mean {summary['mean']:+.4g}"
+    if summary["mean"] >= 0:
+        f.text(ax.box.x1 - 3, ax.sy(summary["mean"]) + 3.4, label,
+               SZ_NOTE, STEAL, FONT, "se", claim=False)
+    else:
+        f.text(ax.box.x1 - 3, ax.sy(summary["mean"]) - 3.4, label,
+               SZ_NOTE, STEAL, FONT, "ne", claim=False)
+    return n_fav
+
+
+def legend_row(f: Fig, x: float, y: float,
+               entries: list[tuple[str, object, str, bool]],
+               gap: float = 22.0) -> None:
+    """Series key placed above the plot rectangle, never inside it."""
+    for label, color, shape, fill in entries:
+        f.marker(x + 3.4, y, color, shape, 2.9, fill=fill)
+        r = f.text(x + 9.5, y, label, SZ_NOTE, INK, FONT, "w")
+        x = r.x1 + gap
+
+
+# ================================================================ V2-4
+def figure_steering() -> None:
+    """Receive steering: aggregate throughput and where the softirq time went.
+
+    paper-rc1 plotted 40 CPU ranks, 32 of which are exactly 0.0 %, and hid both
+    throughput values inside the legend. Here throughput is its own panel and
+    the rank axis stops where the data stop.
+    """
+    sd = read_csv(DATA / "cpu_sd_spread.csv")
+    sdfn = read_csv(DATA / "cpu_sdfn_spread.csv")
+    require(len(sd) == 40 and len(sdfn) == 40, "steering CPU CSV row count")
+    sd_soft = sorted((float(r["softirq_pct"]) for r in sd), reverse=True)
+    fn_soft = sorted((float(r["softirq_pct"]) for r in sdfn), reverse=True)
+    sd_busy = sorted((float(r["busy_pct"]) for r in sd), reverse=True)
+
+    log = (ROOT / "docs/cloudlab/CLOUDLAB_EXPERIMENTS_LOG_RAW.md").read_text(
+        encoding="utf-8")
+    m_sd = re.search(r"(?m)^sd\s+([0-9.]+)[-–]([0-9.]+)", log)
+    m_fn = re.search(r"(?m)^sdfn\s+([0-9.]+)[-–]([0-9.]+)", log)
+    require(m_sd is not None and m_fn is not None,
+            "steering throughput ranges missing from committed log")
+    sd_lo, sd_hi = float(m_sd.group(1)), float(m_sd.group(2))
+    fn_gbps = float(m_fn.group(1))
+
+    close(sd_lo, 4.08, 0.001, "default throughput lower bound")
+    close(sd_hi, 4.13, 0.001, "default throughput upper bound")
+    close(fn_gbps, 8.99, 0.001, "port-aware throughput")
+    close(sd_soft[0], 97.6, 0.05, "hottest default CPU softirq share")
+    close(sd_busy[0], 100.0, 0.05, "hottest default CPU busy share")
+    require(sum(1 for v in fn_soft if v > 10) == 8,
+            "port-aware active-core count")
+    tail = max(max(sd_soft[12:]), max(fn_soft[12:]))
+    require(tail <= 0.1, f"CPU ranks 13-40 reach {tail}%, too high to omit")
+
+    RANKS = 12
+    f = Fig(OUT / "v2_steering.pdf", FULL, 244, "Receive steering")
+    ylab_a = ["0", "2", "4", "6", "8", "10"]
+    ylab_b = ["0", "25", "50", "75", "100"]
+    pa, pb = panel_boxes(2, [ylab_a, ylab_b], 84, 198)
+
+    # ---- (a) aggregate throughput ----
+    endpoint_caption(f, pa, "a", "Aggregate throughput, eight tunnels")
+    ax = Axes(f, pa, (-0.6, 1.6), (0, 10.4))
+    ax.set_tick_labels([(float(t), t) for t in ylab_a])
+    ax.draw([(0, "default hash"), (1, "port-aware hash")],
+            [(float(t), t) for t in ylab_a], "", "throughput (Gb/s)")
+    bw = (pa.w / 2.2) / 2
+    for i, (lo, hi, color, shape) in enumerate(
+            [(sd_lo, sd_hi, STOCK, "circle"), (fn_gbps, fn_gbps, WAKE, "triangle")]):
+        x = ax.sx(i)
+        f.c.saveState()
+        f.c.setFillColor(tint(color, 22))
+        f.c.setStrokeColor(color)
+        f.c.setLineWidth(W_BORDER)
+        f.c.rect(x - bw, ax.sy(0), 2 * bw, ax.sy(lo) - ax.sy(0),
+                 stroke=1, fill=1)
+        f.c.restoreState()
+        if hi > lo:                      # observed range, not an interval
+            f.line(x, ax.sy(lo), x, ax.sy(hi), color, 1.2)
+            f.line(x - 4, ax.sy(hi), x + 4, ax.sy(hi), color, 1.2)
+            label = f"{lo:.2f}-{hi:.2f} Gb/s"
+        else:
+            label = f"{lo:.2f} Gb/s"
+        f.marker(x, ax.sy(lo), color, shape, 2.9, fill=True)
+        f.text(x, ax.sy(hi) + 6, label, SZ_NOTE, INK, FONT, "s", claim=False)
+
+    # ---- (b) ranked per-core softirq occupancy ----
+    endpoint_caption(f, pb, "b", "Per-core softirq occupancy, top 12 ranks")
+    ax2 = Axes(f, pb, (0.4, RANKS + 0.6), (0, 105))
+    ax2.set_tick_labels([(float(t), t) for t in ylab_b])
+    ax2.draw([(v, str(v)) for v in (1, 3, 5, 7, 9, 11)],
+             [(float(t), t) for t in ylab_b],
+             "CPU rank by softirq occupancy", "softirq occupancy (%)")
+    for values, color, shape in ((sd_soft, STOCK, "circle"),
+                                 (fn_soft, WAKE, "triangle")):
+        pts = [(ax2.sx(i + 1), ax2.sy(v)) for i, v in enumerate(values[:RANKS])]
+        f.c.saveState()
+        f.c.setStrokeColor(color)
+        f.c.setLineWidth(1.1)
+        p = f.c.beginPath()
+        p.moveTo(*pts[0])
+        for q in pts[1:]:
+            p.lineTo(*q)
+        f.c.drawPath(p, stroke=1, fill=0)
+        f.c.restoreState()
+        for q in pts:
+            f.marker(q[0], q[1], color, shape, 2.5, fill=False)
+    f.chip(ax2.sx(1.4), ax2.sy(sd_soft[0]) - 2,
+           [f"one core at {sd_soft[0]:.1f}%"], anchor="w", color=STOCK)
+    f.chip(ax2.sx(4.0), ax2.sy(fn_soft[3]) + 15,
+           ["eight cores at "
+            f"{fn_soft[7]:.1f}-{fn_soft[0]:.1f}%"], anchor="w", color=WAKE)
+
+    legend_row(f, 2, 226, [("default address-only hash (sd)", STOCK, "circle", True),
+                           ("port-aware hash (sdfn)", WAKE, "triangle", True)])
+    f.note(2, 48, [
+        "(a) bars show the observed range across runs, not a confidence "
+        "interval.",
+        f"(b) CPU ranks 13-40 stay at or below {tail:.1f}% in both settings.",
+        "Port-aware hashing spreads distinct tunnel flows across receive "
+        "queues; it does not split one fixed outer five-tuple."])
+    f.save()
+    print(f"V2-4  {f.width:.0f}x{f.height:.0f}  -> v2_steering.pdf")
+
+
+# ================================================================ V2-5
+def parse_cost(path: Path) -> tuple[int, float, float]:
+    text = path.read_text(encoding="utf-8")
+    cnt = re.search(r"@wasted:\s+(\d+)", text)
+    ns = re.search(r"@wasted_ns:\s+(\d+)", text)
+    require(cnt is not None and ns is not None, f"cost fields missing in {path}")
+    count, total = int(cnt.group(1)), int(ns.group(1))
+    return count, total / count / 1000, total / (30 * 1e9)
+
+
+def figure_wake_cost() -> None:
+    """Wake-side response and what the removed work actually costs.
+
+    Merges paper-rc1 Figures 6 and 7. The story must land in one look: the
+    wake path responds strongly to decrypt delay (a), while the whole empty-poll
+    population is worth hundredths of a core (c).
+    """
+    rows = [r for r in read_csv(DATA / "decsweep_20260706_0321.csv")
+            if r["status"] == "ok" and r["condition"] in {"off", "both"}]
+    require(len(rows) == 50, "decrypt-delay valid row count")
+    frac = defaultdict(list)
+    for r in rows:
+        frac[(int(r["delay_ns"]) // 1000, r["condition"])].append(
+            100 * float(r["wasted_frac"]))
+    delays = [0, 1, 2, 5, 10]
+    require(all(len(frac[(d, c)]) == 5 for d in delays for c in ("off", "both")),
+            "decrypt-delay cell size")
+    close(st.median(frac[(0, "off")]), 34.4, 0.06, "median off at 0 us")
+    close(st.median(frac[(0, "both")]), 15.2, 0.06, "median both at 0 us")
+    close(st.median(frac[(10, "off")]), 34.6, 0.06, "median off at 10 us")
+    close(st.median(frac[(10, "both")]), 3.8, 0.06, "median both at 10 us")
+
+    cells = [
+        (0, "off", "0613", DATA / "costacct_20260706_0613/bpf_d0_off.txt"),
+        (0, "both", "0539", DATA / "costacct_20260706_0539/bpf_d0_both.txt"),
+        (0, "both", "0613", DATA / "costacct_20260706_0613/bpf_d0_both.txt"),
+        (10, "off", "0539", DATA / "costacct_20260706_0539/bpf_d10000_off.txt"),
+        (10, "off", "0613", DATA / "costacct_20260706_0613/bpf_d10000_off.txt"),
+        (10, "both", "0539", DATA / "costacct_20260706_0539/bpf_d10000_both.txt"),
+    ]
+    cost = defaultdict(list)
+    for d, cond, win, path in cells:
+        count, us, ce = parse_cost(path)
+        cost[(d, cond)].append((us, ce, count, win))
+    close(cost[(0, "off")][0][1], 0.0218907747, 1e-7, "native stock wasted CE")
+    close(cost[(0, "off")][0][0], 1.3593, 5e-4, "native stock per-poll us")
+    require(cost[(0, "off")][0][2] == 483116, "native stock wasted-poll count")
+    close(cost[(10, "off")][1][1], 0.023144, 1e-6, "10 us stock wasted CE")
+    allus = [v[0] for vs in cost.values() for v in vs]
+    close(min(allus), 1.1421, 5e-4, "minimum measured poll duration")
+    close(max(allus), 1.3593, 5e-4, "maximum measured poll duration")
+
+    f = Fig(OUT / "v2_wake_cost.pdf", FULL, 272,
+            "Wake response and empty-poll cost")
+    yl_a = ["0", "10", "20", "30", "40"]
+    yl_b = ["0", "0.4", "0.8", "1.2", "1.6"]
+    yl_c = ["0", ".005", ".010", ".015", ".020", ".025"]
+    pa, pb, pc = panel_boxes(3, [yl_a, yl_b, yl_c], 94, 216, gap=26)
+
+    # ---- (a) dose response ----
+    endpoint_caption(f, pa, "a", "Dose response, 5 reps/cell")
+    ax = Axes(f, pa, (-0.5, len(delays) - 0.5), (0, 42))
+    ax.set_tick_labels([(float(t), t) for t in yl_a])
+    ax.draw([(i, str(d)) for i, d in enumerate(delays)],
+            [(float(t), t) for t in yl_a],
+            "injected decrypt delay (µs)", "wasted polls (%)")
+    for cond, off in (("off", -0.13), ("both", 0.13)):
+        color, shape = COLOR[cond], SHAPE[cond]
+        meds = []
+        for i, d in enumerate(delays):
+            vals = frac[(d, cond)]
+            q1, med, q3 = (percentile(vals, .25), percentile(vals, .50),
+                           percentile(vals, .75))
+            meds.append((i, med))
+            x = ax.sx(i + off)
+            f.line(x, ax.sy(q1), x, ax.sy(q3), color, 1.0)      # IQR whisker
+            f.line(x - 2.4, ax.sy(q1), x + 2.4, ax.sy(q1), color, 1.0)
+            f.line(x - 2.4, ax.sy(q3), x + 2.4, ax.sy(q3), color, 1.0)
+            for k, dx in enumerate(dodge(vals, 0.16, 0.30)):
+                f.marker(ax.sx(i + off + dx), ax.sy(vals[k]), color, shape,
+                         1.9, fill=False, width=0.7)
+        f.c.saveState()
+        f.c.setStrokeColor(color)
+        f.c.setLineWidth(1.2)
+        p = f.c.beginPath()
+        p.moveTo(ax.sx(meds[0][0] + off), ax.sy(meds[0][1]))
+        for i, v in meds[1:]:
+            p.lineTo(ax.sx(i + off), ax.sy(v))
+        f.c.drawPath(p, stroke=1, fill=0)
+        f.c.restoreState()
+    f.text(ax.sx(3), ax.sy(29.0), "off", SZ_NOTE, STOCK, FONT, "c",
+           claim=False)
+    f.text(ax.sx(3), ax.sy(13.2), "both", SZ_NOTE, WAKE, FONT, "c",
+           claim=False)
+
+    # ---- (b) and (c) measured cost ----
+    for box, letter, title, idx, ylab, ylabel, ymax in (
+            (pb, "b", "Measured per-poll cost", 0, yl_b,
+             "mean duration (µs)", 1.7),
+            (pc, "c", "Measured aggregate cost", 1, yl_c,
+             "aggregate busy CE", 0.026)):
+        # (b) and (c) share (a)'s dose axis; one x-axis title for the figure
+        endpoint_caption(f, box, letter, title)
+        a2 = Axes(f, box, (-0.55, 1.55), (0, ymax))
+        a2.set_tick_labels([(0.0, t) for t in ylab])
+        vals = [float(t) for t in ylab]
+        a2.draw([(0, "0 µs"), (1, "10 µs")], list(zip(vals, ylab)), "",
+                ylabel)
+        for cond, off in (("off", -0.17), ("both", 0.17)):
+            color, shape = COLOR[cond], SHAPE[cond]
+            for xi, d in enumerate((0, 10)):
+                series = [v[idx] for v in cost[(d, cond)]]
+                x = a2.sx(xi + off)
+                m = st.mean(series)
+                f.line(x - 7, a2.sy(m), x + 7, a2.sy(m), color, 1.3)
+                for k, dx in enumerate(dodge(series, 0.16, ymax * 0.05)):
+                    f.marker(a2.sx(xi + off + dx), a2.sy(series[k]), color,
+                             shape, 2.4, fill=False, width=0.8)
+    legend_row(f, 2, 244,
+               [("off", STOCK, SHAPE["off"], False),
+                ("both wake changes", WAKE, SHAPE["both"], False),
+                ("bar = cell mean; whisker in (a) = IQR", WHITE, "circle", False)])
+    f.note(2, 58, [
+        "(a) is exploratory: all five repetitions per cell, with median and "
+        "interquartile range.",
+        "(b) and (c) are descriptive: each cell holds one or two valid "
+        "windows and every window is plotted; durations include kretprobe "
+        "overhead and are upper bounds.",
+        "No inferential interval is implied anywhere in this figure."])
+    f.save()
+    print(f"V2-5  {f.width:.0f}x{f.height:.0f}  -> v2_wake_cost.pdf")
+
+
+# ================================================================ V2-6
+def figure_blocking() -> None:
+    """Classified UNCRYPTED-head episodes: how many, and how long."""
+    rows = [r for r in read_csv(DATA / "stallclass_20260710_0332.csv")
+            if r["class"] == "uncrypt"]
+    require(len(rows) == 9, "UNCRYPTED-head row count")
+    g = defaultdict(list)
+    for r in rows:
+        g[int(r["delay_ns"]) // 1000].append(r)
+    require(all(len(g[d]) == 3 for d in (0, 5, 10)), "repetitions per delay")
+
+    eps = {d: [float(r["episodes"]) for r in g[d]] for d in (0, 5, 10)}
+    dur = {d: [float(r["mean_us"]) for r in g[d]] for d in (0, 5, 10)}
+    alle = [v for vs in eps.values() for v in vs]
+    alld = [v for vs in dur.values() for v in vs]
+    close(min(alle), 150175, 1, "minimum episode count")
+    close(max(alle), 297735, 1, "maximum episode count")
+    close(min(alld), 34.6, 0.05, "minimum mean duration")
+    close(max(alld), 93.9, 0.05, "maximum mean duration")
+    worst = max(float(r["gt1ms"]) / float(r["episodes"]) for r in rows)
+    require(worst <= 0.011, f"gt-1ms share {worst:.4f} exceeds about 1%")
+
+    f = Fig(OUT / "v2_blocking.pdf", FULL, 236,
+            "Classified ordered-head blocking")
+    yl_a = ["0", "80k", "160k", "240k", "320k"]
+    yl_b = ["0", "25", "50", "75", "100"]
+    pa, pb = panel_boxes(2, [yl_a, yl_b], 78, 190)
+
+    for box, letter, title, series, ylab, ylabel, ymax, vals in (
+            (pa, "a", "Episodes per 30-s window", eps, yl_a,
+             "episodes / window", 340000,
+             [0, 80000, 160000, 240000, 320000]),
+            (pb, "b", "Mean episode duration", dur, yl_b,
+             "mean duration (µs)", 106, [0, 25, 50, 75, 100])):
+        endpoint_caption(f, box, letter, title)
+        ax = Axes(f, box, (-0.5, 2.5), (0, ymax))
+        ax.set_tick_labels(list(zip(map(float, vals), ylab)))
+        ax.draw([(i, str(d)) for i, d in enumerate((0, 5, 10))],
+                list(zip(map(float, vals), ylab)), "", ylabel)
+        for i, d in enumerate((0, 5, 10)):
+            v = series[d]
+            m = st.median(v)
+            f.line(ax.sx(i) - 9, ax.sy(m), ax.sx(i) + 9, ax.sy(m), STEAL, 1.3)
+            for k, dx in enumerate(dodge(v, 0.20, ymax * 0.04)):
+                f.marker(ax.sx(i + dx), ax.sy(v[k]), STEAL, "circle", 2.6,
+                         fill=False, width=0.85)
+    f.text(FULL / 2, 56, "injected decrypt delay (µs)", SZ_BODY, INK,
+           FONT, "n")
+    legend_row(f, 2, 218,
+               [("one 30-s repetition", STEAL, "circle", False),
+                ("bar = median of the three repetitions", WHITE, "circle", False)])
+    f.note(2, 40, ["Descriptive mechanism evidence. These are classified "
+                   "blocked-delivery intervals, not packet or application "
+                   "latency."])
+    f.save()
+    print(f"V2-6  {f.width:.0f}x{f.height:.0f}  -> v2_blocking.pdf")
+
+
+FIGURES = {
+    "steering": figure_steering,
+    "wake-cost": figure_wake_cost,
+    "blocking": figure_blocking,
+}
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--all", action="store_true")
+    g.add_argument("--figure", choices=sorted(FIGURES))
+    args = p.parse_args()
+    chosen = FIGURES if args.all else {args.figure: FIGURES[args.figure]}
+    for fn in chosen.values():
+        fn()
+
+
+if __name__ == "__main__":
+    main()
