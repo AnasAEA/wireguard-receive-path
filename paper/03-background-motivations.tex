@@ -138,7 +138,7 @@ head. A per-episode classifier that separates empty-queue stalls from
 incomplete-head stalls shows the incomplete-head intervals last tens of
 microseconds, with means of roughly 35--94~us
 (Section~\ref{sec:eval-blocking}). These intervals are much longer than an
-empty poll and are consistent with delayed service of pending decrypt work;
+empty poll and point to decrypt work that is pending but not yet serviced;
 the classifier does not identify worker scheduling as the sole cause.
 Figure~\ref{fig:investigation} summarizes the resulting shift in focus. Bounded
 work stealing acts during the longer blocked interval by servicing pending

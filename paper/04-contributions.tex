@@ -183,9 +183,9 @@ of budget four.
 
 The prototype trades waiting for pending decrypt service for synchronous work
 in softirq context. The uncapped campaign detected a payoff from that trade;
-the matched-load campaign did not. This difference is consistent with a
-detectable payoff as the RX/softirq path approaches its processing limit, but
-the comparison is descriptive rather than causal. The trade also creates three
+the matched-load campaign did not. That split suggests the trade repays itself
+where the RX/softirq path is already close to its processing limit, but the
+comparison is descriptive rather than causal. The trade also creates three
 limitations. First, a
 device-wide steal is not peer-local, so the blocked peer's NAPI context may
 perform work that benefits another peer.  Second, stolen crypto is not

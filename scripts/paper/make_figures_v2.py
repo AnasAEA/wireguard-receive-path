@@ -208,15 +208,42 @@ def paired_panel(f: Fig, ax: Axes, values: list[float], summary: dict,
         f.line(ax.sx(i), ax.sy(0), ax.sx(i), ax.sy(v), MID, 0.65)
         f.marker(ax.sx(i), ax.sy(v), STEAL, "circle", 2.9, fill=good)
     n_fav = sum((v > 0) if favourable == "up" else (v < 0) for v in values)
-    # place the mean label on the side away from zero, so a mean that sits
-    # close to zero (Gate B) cannot collide with the zero line
+    # Place the mean label on the side away from zero, so a mean that sits
+    # close to zero (Gate B) cannot collide with the zero line, and then slide
+    # it along the mean line to the position with the most clearance from the
+    # plotted blocks. Pinning it to the right edge put Gate A's block-12
+    # marker on top of a digit of "mean -0.1757"; markers are observations and
+    # must never be covered, and a reported effect size must stay legible.
     label = f"mean {summary['mean']:+.4g}"
-    if summary["mean"] >= 0:
-        f.text(ax.box.x1 - 3, ax.sy(summary["mean"]) + 3.4, label,
-               SZ_NOTE, STEAL, FONT, "se", claim=False)
-    else:
-        f.text(ax.box.x1 - 3, ax.sy(summary["mean"]) - 3.4, label,
-               SZ_NOTE, STEAL, FONT, "ne", claim=False)
+    lw, cap = tw(label, SZ_NOTE), SZ_NOTE * 0.73
+    # Markers are observations and may never be touched, so their clearance is
+    # a hard constraint; the zero-to-value stems are connectors, so crossing
+    # one only costs the placement score.
+    marks = [(ax.sx(i), ax.sy(v), 3.6) for i, v in enumerate(values, 1)]
+    stems = [(ax.sx(i),) + tuple(sorted((ax.sy(0), ax.sy(v)))) + (1.2,)
+             for i, v in enumerate(values, 1)]
+    up = summary["mean"] >= 0
+    best = None
+    for pad in (3.4, 5.5, 7.5, 9.5):
+        y0 = (ax.sy(summary["mean"]) + pad if up
+              else ax.sy(summary["mean"]) - pad - cap)
+        if y0 < ax.box.y0 + 1 or y0 + cap > ax.box.y1 - 1:
+            continue
+        span, y1 = ax.box.w - 6 - lw, y0 + cap
+        for k in range(121):
+            x0, x1 = ax.box.x0 + 3 + span * k / 120, 0.0
+            x1 = x0 + lw
+            hard = min(max(x0 - px, px - x1, y0 - py, py - y1) - r
+                       for px, py, r in marks)
+            soft = min(max(x0 - px, px - x1, y0 - yhi, ylo - y1) - r
+                       for px, ylo, yhi, r in stems)
+            if hard > 0 and (best is None or min(hard, soft) > best[0]):
+                best = (min(hard, soft), x0, y0)
+        if best is not None and best[0] >= 1.5:
+            break
+    require(best is not None,
+            f"no marker-free placement for the {label} annotation")
+    f.text(best[1], best[2], label, SZ_NOTE, STEAL, FONT, "sw", claim=False)
     return n_fav
 
 

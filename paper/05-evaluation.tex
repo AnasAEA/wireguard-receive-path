@@ -362,9 +362,9 @@ throughput ceiling.  At the exactly matched 3.8-Gb/s load, condition means are
 approximately 0.81--0.86 softirq CE; classified blocking is almost eliminated,
 but the total-CPU contrast is not detected.
 
-This pattern is consistent with the stolen work producing a detectable payoff
-as the pinned RX/softirq core approaches its processing limit. It does not
-formally establish a saturation-by-treatment interaction: the campaigns have
+This pattern tracks the pinned RX/softirq core nearing its service ceiling:
+the stolen work appears to pay off where that core has least headroom. It does
+not formally establish a saturation-by-treatment interaction: the campaigns have
 different load controls, block counts, durations, and diagnostic settings.
 Nor does it establish saturation as the cause of the different estimates or
 an exclusive operating threshold for the treatment.

@@ -40,8 +40,8 @@ the tested receiver. Premature polls were numerous, but cheap.
 
 That negative result changed the investigation. Classified incomplete-head
 episodes lasted tens of microseconds, far longer than the roughly
-microsecond-scale empty polls. The measurements are consistent with delayed
-service of pending decrypt work, but they do not separate queueing, worker
+microsecond-scale empty polls. The measurements are consistent with pending
+decrypt work waiting for service, but they do not separate queueing, worker
 scheduling, and cryptographic execution time. We therefore changed the context
 that can service shared work. When ordered delivery reaches an incomplete
 head, \texttt{wg\_steal} lets the current NAPI/softirq CPU perform a bounded
@@ -58,9 +58,9 @@ load. Stealing increased throughput by 1.96\% and reduced total busy CPU by
 Descriptive counters nevertheless show that classified blocked-head episodes
 fell by approximately 98.7\% and that stealing pulled about 2.32 million jobs
 per measurement window. The mechanism was active, but its aggregate-CPU effect
-was not detected at that matched load. Read together, the campaigns are
-consistent with a detectable payoff as the pinned receive path approaches its
-processing limit. They do not establish a saturation threshold, a causal
+was not detected at that matched load. Read together, the campaigns fit a
+pattern in which the payoff becomes detectable where the pinned receive path
+has little headroom left. They do not establish a saturation threshold, a causal
 saturation effect, or a treatment-by-saturation interaction, and they support
 no user-visible latency claim.
 
