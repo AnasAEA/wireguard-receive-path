@@ -11,7 +11,7 @@ condition, then describe the wake mechanisms and the stealing path. The final
 subsections establish ownership, order preservation, and the budget bound.
 
 \subsection{Receive-Path Execution Model}
-\label{sec:design-model}
+\label{sec:design-detection}
 
 The mechanism operates on two existing WireGuard structures. On receive, a
 data packet is appended to a per-peer \emph{ordered queue} and marked
@@ -39,7 +39,7 @@ decrypt jobs may still remain pending in the shared device ring.  This
 combination defines the state the rest of this section acts on.
 
 \subsection{Detecting an Ordered-Head Stall}
-\label{sec:design-detection}
+\label{sec:design-stall-detection}
 
 The implementation detects blocking at the point where the existing ordered
 delivery loop stops.  After peeking the per-peer queue, it reads the head state
@@ -59,10 +59,10 @@ They support descriptive ratios and order-of-magnitude comparisons, not exact
 concurrent accounting or inferential endpoints.
 
 \subsection{Wake-Side Mechanisms}
-\label{sec:design-wake}
+\label{sec:design-wakes}
 
 Before changing where decryption executes, we implemented two complementary
-wake-side mechanisms (Table~\ref{tab:design-knobs}).  They address polls that
+wake-side mechanisms (Table~\ref{tab:treatments}).  They address polls that
 are scheduled before the ordered head can be delivered, but they do not
 perform pending decrypt work.
 
@@ -99,7 +99,7 @@ neither can directly shorten an episode in which pending decryption is the
 missing prerequisite.
 
 \subsection{Bounded Receive-Side Work Stealing}
-\label{sec:design-steal}
+\label{sec:design-stealing}
 
 Bounded work stealing lets the context that observed the stall service shared
 pending work. Until the head completes, that poll has no packet it may deliver.
@@ -129,7 +129,7 @@ Thus work stealing changes which context executes decryption, not the order in
 which packets become visible above WireGuard.
 
 \subsection{Ownership and Ordering Preservation}
-\label{sec:design-safety}
+\label{sec:design-correctness}
 
 Exclusive ownership follows from the existing ring interface.  Both per-CPU
 workers and the NAPI stealing path call the bottom-half-safe consume operation,

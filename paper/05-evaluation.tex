@@ -4,7 +4,7 @@
 \setlength{\emergencystretch}{1.5em}
 
 \subsection{Experimental Setup and Methodology}
-\label{sec:eval-method}
+\label{sec:evaluation-methodology}
 
 \paragraph{Testbed.}
 The experiments use two bare-metal CloudLab c220g2 nodes: one load generator and
@@ -29,8 +29,8 @@ disables the wake changes and stealing.  \emph{Both} enables
 \texttt{wg\_supp} and \texttt{wg\_headwake}.  \emph{Steal4} enables only
 \texttt{wg\_steal=4}; \emph{bsteal4} combines both wake changes with steal4.
 Injected decrypt delay and the earlier timer-based trigger are disabled.
-The saturated confirmation (Section~\ref{sec:eval-gatea}) disables diagnostic
-counters; the matched-load confirmation (Section~\ref{sec:eval-gateb}) enables
+The saturated confirmation (Section~\ref{sec:evaluation-saturated}) disables diagnostic
+counters; the matched-load confirmation (Section~\ref{sec:evaluation-matched}) enables
 them for descriptive mechanism accounting.
 
 \paragraph{Metrics.}
@@ -221,7 +221,7 @@ receive-path blocking; they are not packet or application latency.
 \end{figure*}
 
 \subsection{Selecting the Steal Budget}
-\label{sec:eval-selection}
+\label{sec:evaluation-budget}
 
 We chose the confirmation budget in two exploratory steps. First, a
 four-condition experiment established feasibility: the stealing
@@ -244,7 +244,7 @@ proves global optimality nor supplies the final effect estimate.
 \input{tables/steal_sweep}
 
 \subsection{Saturated Paired Confirmation}
-\label{sec:eval-gatea}
+\label{sec:evaluation-saturated}
 
 The uncapped confirmation (Gate A) tests stealing in the saturated regime,
 where RX/softirq processing approaches one core-equivalent. It comprises 12
@@ -279,7 +279,7 @@ favorable direction.
   \texttt{steal4}-minus-\texttt{off} difference across the 12 randomized blocks;
   (a)~throughput and (b)~total busy CPU. Filled markers are favorable blocks, open
   markers unfavorable; the dashed line is zero, the solid line the mean, and the
-  band the paired-bootstrap CI95. Table~\ref{tab:confirmation-results} carries the
+  band the paired-bootstrap CI95. Table~\ref{tab:confirmation} carries the
   effect sizes, intervals, exact $p$ values, and the secondary derived efficiency
   endpoint. Gate A and Gate B ran on the same CloudLab instantiation after
   controlled resets, so these are paired confirmations, not independent
@@ -299,7 +299,7 @@ establish treatment equivalence nor make the wake mechanisms redundant.
 \input{tables/confirmation_results}
 
 \subsection{Matched-Load CPU Confirmation}
-\label{sec:eval-gateb}
+\label{sec:evaluation-matched}
 
 The matched-load confirmation (Gate B) isolates total CPU at equal delivered
 traffic. It removes the invalid closed-loop latency probe and runs in CPU-only
@@ -337,7 +337,7 @@ effect.  No secondary contrast was detected after Holm adjustment.
   detected. (a)~All 32 exact-window delivered loads by condition against the
   3.8000-Gb/s target, all far inside the predeclared gates. (b)~The eight paired
   \texttt{steal4}-minus-\texttt{off} total-CPU differences, the primary endpoint,
-  with mean and CI95; Table~\ref{tab:confirmation-results} gives the values. The
+  with mean and CI95; Table~\ref{tab:confirmation} gives the values. The
   interval spans both a moderate saving and a small cost, so this is a
   non-detection at the tested matched load, not equivalence, absence of an
   effect, or a proved null.}
@@ -353,7 +353,7 @@ mechanism activation and a changed blocked-head population; they are not
 latency measurements or statistically tested performance endpoints.
 
 \subsection{Cross-Regime Interpretation}
-\label{sec:eval-cross-regime}
+\label{sec:evaluation-comparison}
 
 The two confirmations cover different operating contexts. In the uncapped
 single-tunnel campaign, condition means for RX softirq occupancy are
@@ -370,7 +370,7 @@ Nor does it establish saturation as the cause of the different estimates or
 an exclusive operating threshold for the treatment.
 
 \subsection{Limitations and Threats to Validity}
-\label{sec:eval-limitations}
+\label{sec:evaluation-scope}
 
 \paragraph{External validity.}
 Measurements cover one server class, 10-GbE NIC family, Linux 5.15 module, and

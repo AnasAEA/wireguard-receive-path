@@ -68,17 +68,17 @@ This paper makes five contributions.
 \begin{itemize}
   \item It characterizes execution-order inversion and ordered-head blocking
     in WireGuard's parallel receive path
-    (Sections~\ref{sec:background} and~\ref{sec:design-model}).
+    (Sections~\ref{sec:background} and~\ref{sec:design-detection}).
   \item It separates premature polling from longer incomplete-head waiting and
     measures the cost of each (Sections~\ref{sec:eval-poll-cost}
     and~\ref{sec:eval-blocking}).
   \item It introduces \texttt{wg\_steal}, a bounded mechanism that services
     pending device-ring work without bypassing ordered delivery
-    (Section~\ref{sec:design-steal}).
+    (Section~\ref{sec:design-stealing}).
   \item It reports paired saturated and matched-load confirmations with their
-    distinct endpoint hierarchies (Sections~\ref{sec:eval-gatea}
-    and~\ref{sec:eval-gateb}).
+    distinct endpoint hierarchies (Sections~\ref{sec:evaluation-saturated}
+    and~\ref{sec:evaluation-matched}).
   \item It identifies the prototype's fairness, softirq-duration, latency, and
     production-safety limits (Sections~\ref{sec:design-limitations}
-    and~\ref{sec:eval-limitations}).
+    and~\ref{sec:evaluation-scope}).
 \end{itemize}

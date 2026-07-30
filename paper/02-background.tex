@@ -6,7 +6,7 @@ then explain why their interaction matters in the tested single-tunnel setting
 and define the CPU measure used in the evaluation.
 
 \subsection{WireGuard Receive Processing}
-\label{sec:background-recv}
+\label{sec:background-contexts}
 
 A modern NIC exposes several hardware receive queues. It hashes each incoming
 packet's flow identifier and steers the packet to a queue, so that different
@@ -26,7 +26,7 @@ device~\cite{wireguard-linux}. Per-CPU \emph{decrypt workers} consume that ring
 in parallel, authenticate and decrypt packets with
 ChaCha20-Poly1305~\cite{rfc8439}, and mark each one \textsc{crypted}, or
 \textsc{dead} on failure. The ring supplies decrypt jobs; the per-peer queue
-records the order in which packets may leave. Section~\ref{sec:design-model}
+records the order in which packets may leave. Section~\ref{sec:design-detection}
 gives the scheduling and ownership details needed by our mechanism.
 
 \begin{figure*}[t]
@@ -58,7 +58,7 @@ gives the scheduling and ownership details needed by our mechanism.
 \end{figure*}
 
 \subsection{Parallel Decryption and Ordered Delivery}
-\label{sec:background-order}
+\label{sec:background-queues}
 
 Two orderings coexist on this path. \emph{Arrival order} is fixed when a packet
 enters the per-peer queue and does not change. \emph{Completion order} is the
@@ -123,7 +123,7 @@ different measured costs. The visible symptom is \emph{premature polls}: a
 completed non-head packet wakes the poll, which runs, finds the head still
 \textsc{uncrypted}, and delivers nothing. Wake-side changes target these polls,
 and they work. Two composable changes, described in
-Section~\ref{sec:design-wake}, cut the wasted-poll fraction from about 27\% to
+Section~\ref{sec:design-wakes}, cut the wasted-poll fraction from about 27\% to
 13--15\%, and the share they remove grows as decryption is slowed, which is
 consistent with the intended mechanism.
 
@@ -143,7 +143,7 @@ the classifier does not identify worker scheduling as the sole cause.
 Figure~\ref{fig:investigation} summarizes the resulting shift in focus. Bounded
 work stealing acts during the longer blocked interval by servicing pending
 jobs from the shared decrypt ring. Figure~\ref{fig:steal-panels} contrasts the
-stock path with one stealing pass; Section~\ref{sec:design-steal} specifies the
+stock path with one stealing pass; Section~\ref{sec:design-stealing} specifies the
 mechanism.
 
 \begin{figure}[t]
