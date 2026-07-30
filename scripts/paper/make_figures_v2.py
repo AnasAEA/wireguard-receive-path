@@ -6,11 +6,11 @@ headline value in the article is re-derived and asserted here, so the build
 fails rather than drifting away from the text. Nothing is typed in by hand,
 smoothed, resampled, or dropped.
 
-What is deliberately *not* changed from paper-rc1: the source files, the
-filters, the grouping, the aggregation, the confidence intervals, the treatment
-labels, and the experimental status of every panel. The redesign is layout and
-encoding only. The one display change with any interpretive weight is recorded
-in docs/paper/V2_FIGURE_MAPPING.md under V2-5.
+The v2 scientific audit applies the documented per-cell provenance rule for
+the empty-poll accounting figure; all other source files, filters, grouping,
+aggregation, confidence intervals, treatment labels, and experimental status
+remain unchanged from paper-rc1. Display changes with interpretive weight are
+recorded in the v2 figure and provenance audits.
 
 Usage:  python3 scripts/paper/make_figures_v2.py --all
 """
@@ -371,7 +371,6 @@ def figure_wake_cost() -> None:
         (0, "off", "0613", DATA / "costacct_20260706_0613/bpf_d0_off.txt"),
         (0, "both", "0539", DATA / "costacct_20260706_0539/bpf_d0_both.txt"),
         (0, "both", "0613", DATA / "costacct_20260706_0613/bpf_d0_both.txt"),
-        (10, "off", "0539", DATA / "costacct_20260706_0539/bpf_d10000_off.txt"),
         (10, "off", "0613", DATA / "costacct_20260706_0613/bpf_d10000_off.txt"),
         (10, "both", "0539", DATA / "costacct_20260706_0539/bpf_d10000_both.txt"),
     ]
@@ -382,9 +381,10 @@ def figure_wake_cost() -> None:
     close(cost[(0, "off")][0][1], 0.0218907747, 1e-7, "native stock wasted CE")
     close(cost[(0, "off")][0][0], 1.3593, 5e-4, "native stock per-poll us")
     require(cost[(0, "off")][0][2] == 483116, "native stock wasted-poll count")
-    close(cost[(10, "off")][1][1], 0.023144, 1e-6, "10 us stock wasted CE")
+    close(cost[(10, "off")][0][1], 0.023144, 1e-6, "10 us stock wasted CE")
     allus = [v[0] for vs in cost.values() for v in vs]
-    close(min(allus), 1.1421, 5e-4, "minimum measured poll duration")
+    close(min(allus), 1.1558, 5e-4,
+          "minimum plotted load-comparable poll duration")
     close(max(allus), 1.3593, 5e-4, "maximum measured poll duration")
 
     f = Fig(OUT / "v2_wake_cost.pdf", FULL, 272,
@@ -460,9 +460,9 @@ def figure_wake_cost() -> None:
     f.note(2, 58, [
         "(a) is exploratory: all five repetitions per cell, with median and "
         "interquartile range.",
-        "(b) and (c) are descriptive: each cell holds one or two valid "
-        "windows and every window is plotted; durations include kretprobe "
-        "overhead and are upper bounds.",
+        "(b) and (c) are descriptive: points follow the documented per-cell "
+        "load-comparability rule; durations include kretprobe overhead and "
+        "are upper bounds.",
         "No inferential interval is implied anywhere in this figure."])
     f.save()
     print(f"V2-5  {f.width:.0f}x{f.height:.0f}  -> v2_wake_cost.pdf")
@@ -600,6 +600,17 @@ def figure_gate_b() -> None:
     close(max(allloads), 3.8027, 1e-5, "Gate B maximum load")
     dev = max(abs(v - 3.8) for v in allloads) / 3.8 * 100
     close(dev, 0.071, 0.001, "Gate B maximum target deviation")
+    required_pairs = (("steal4", "off"), ("both", "off"),
+                      ("bsteal4", "steal4"), ("bsteal4", "both"),
+                      ("bsteal4", "off"))
+    pair_mismatch = max(
+        100 * abs(float(table[(b, a)]["load_window_gbps"]) -
+                  float(table[(b, base)]["load_window_gbps"])) /
+        ((float(table[(b, a)]["load_window_gbps"]) +
+          float(table[(b, base)]["load_window_gbps"])) / 2)
+        for b in blocks for a, base in required_pairs)
+    close(pair_mismatch, 0.0316, 5e-5,
+          "Gate B worst required paired-load mismatch")
 
     f = Fig(OUT / "v2_gate_b.pdf", FULL, 252, "Matched-load CPU confirmation")
     yl_a = ["3.8010", "3.8015", "3.8020", "3.8025", "3.8030"]
@@ -633,8 +644,8 @@ def figure_gate_b() -> None:
         ("steal4", STEAL, SHAPE["steal4"], False),
         ("bsteal4", COLOR["bsteal4"], SHAPE["bsteal4"], False)])
     f.note(2, 46, [
-        "(a) target 3.8000 Gb/s; worst deviation 0.071%, worst within-block "
-        "paired mismatch 0.0316%.",
+        f"(a) target 3.8000 Gb/s; worst deviation {dev:.3f}%, worst "
+        f"within-block paired mismatch {pair_mismatch:.4f}%.",
         "(b) the CI95 spans a moderate saving and a small cost, so this is a "
         "non-detection at the tested matched load, not equivalence and not "
         "evidence of no effect."])

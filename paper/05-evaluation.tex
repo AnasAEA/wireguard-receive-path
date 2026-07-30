@@ -139,8 +139,8 @@ it does not establish an application-level benefit.
   with five repetitions per cell, a median line and interquartile whiskers. The
   off series stays near thirty-four percent across all delays while the both
   series falls from about fifteen percent to about four percent. The middle panel
-  shows mean wasted-poll duration between about 1.14 and 1.36 microseconds for
-  both conditions at zero and ten microseconds. The right panel shows aggregate
+  shows mean wasted-poll duration between about 1.16 and 1.36 microseconds for
+  the load-comparable windows at zero and ten microseconds. The right panel shows aggregate
   busy core-equivalents, where the off condition reaches about 0.022 and the both
   condition stays below 0.005.}
   \caption{The wake-side changes act on premature polls, but the work they remove
@@ -150,11 +150,11 @@ it does not establish an application-level benefit.
   (b)~Mean measured duration of one wasted poll and (c)~the aggregate
   core-equivalents that the whole wasted-poll population occupied over a 30-s
   window, for \texttt{off} and \texttt{both} at 0 and 10~us. Panels (b) and (c)
-  are descriptive single-window measurements; every valid window is plotted, bars
-  mark cell means, and durations include kretprobe overhead, so they are upper
-  bounds. No inferential confidence interval is implied. This scale is consistent
-  with the absence of a clear throughput or aggregate-CPU payoff, but does not
-  prove the wake changes redundant.}
+  are descriptive single-window measurements; the points follow the documented
+  per-cell load-comparability rule, bars mark cell means, and durations include
+  kretprobe overhead, so they are upper bounds. No inferential confidence interval
+  is implied. This scale is consistent with the absence of a clear throughput or
+  aggregate-CPU payoff, but does not prove the wake changes redundant.}
   \label{fig:wake-cost}
 \end{figure*}
 
@@ -167,7 +167,9 @@ duration of receive-poll invocations returning zero with a BPF kretprobe over
 30-s windows.  After excluding cold windows according to the prespecified
 per-cell provenance, a measured wasted poll occupied approximately
 1.14--1.36 us.  Probe overhead makes this an upper-bound estimate of the
-uninstrumented function.
+uninstrumented function. The lower endpoint comes from a non-cold,
+lower-volume window retained only for per-poll timing; the aggregate comparison
+uses the load-comparable windows in Figure~\ref{fig:wake-cost}c.
 
 At native decrypt cost, stock executed 483,116 wasted polls whose measured
 duration summed to 656.7 ms.  That population consumed 0.0219 CE over the
