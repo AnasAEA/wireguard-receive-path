@@ -1,0 +1,22 @@
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{v2_gate_a.pdf}
+  \Description{Two paired-difference panels, each with twelve blocks on the
+  horizontal axis and a dashed zero line. The left panel shows throughput
+  differences in gigabits per second: nine blocks are above zero and three below,
+  with a mean of about plus 0.08 and a confidence band that excludes zero. The
+  right panel shows total busy CPU differences in core-equivalents: all twelve
+  blocks are below zero, with a mean of about minus 0.18 and a confidence band
+  that excludes zero.}
+  \caption{Saturated paired confirmation: both declared co-primary endpoints move
+  in the favorable direction. Each point is one within-block
+  \texttt{steal4}-minus-\texttt{off} difference across the 12 randomized blocks;
+  (a)~throughput and (b)~total busy CPU. Filled markers are favorable blocks,
+  open markers unfavorable; the dashed line is zero, the solid line the mean,
+  and the band the paired-bootstrap CI95. Table~\ref{tab:confirmation} carries
+  the effect sizes, intervals, exact $p$ values, and the secondary derived
+  efficiency endpoint. Gate A and Gate B ran on the same CloudLab instantiation
+  after controlled resets, so these are paired confirmations, not independent
+  fresh-node replications.}
+  \label{fig:saturated}
+\end{figure*}

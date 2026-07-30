@@ -1,0 +1,20 @@
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{v2_steering.pdf}
+  \Description{Two panels. The left panel is a bar chart of aggregate throughput
+  for eight tunnels: the default address-only hash reaches 4.08 to 4.13 gigabits
+  per second and the port-aware hash reaches 8.99. The right panel plots per-core
+  softirq occupancy against CPU rank for the top twelve ranks. The default hash
+  has one core at 97.6 percent and the rest near zero. The port-aware hash has
+  eight cores between about 15 and 39 percent before falling to zero.}
+  \caption{Port-aware hashing removes a multi-tunnel placement bottleneck, not
+  the single-tunnel one. (a)~Aggregate throughput for eight tunnels under the
+  default address-only hash (\texttt{sd}) and the port-aware hash
+  (\texttt{sdfn}). (b)~Per-core softirq occupancy: the default hash concentrates
+  receive work on one core, the port-aware hash spreads it across roughly eight.
+  Only the top 12 CPU ranks are shown; the rest stay at or below 0.1\% in both
+  settings. Port-aware hashing distributes distinct tunnel flows and cannot split
+  one fixed outer five-tuple. The panel~(a) whisker is an observed range across
+  runs, not a confidence interval; this is a background observation.}
+  \label{fig:steering}
+\end{figure*}

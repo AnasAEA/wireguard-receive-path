@@ -104,6 +104,8 @@ missing prerequisite.
 Bounded work stealing lets the context that observed the stall service shared
 pending work. Until the head completes, that poll has no packet it may deliver.
 
+\input{floats/fig03-stealing}
+
 \texttt{wg\_steal} acts after the normal delivery loop reaches an
 \textsc{uncrypted} head and before the poll completes.  If the treatment is
 enabled and delivery budget remains, the current NAPI/softirq CPU consumes an

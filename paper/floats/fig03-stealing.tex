@@ -1,0 +1,26 @@
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{v2_stock_vs_steal.pdf}
+  \Description{Two panels of stacked step boxes with a dashed parallel lane on
+  the right of each, showing that normal decrypt workers keep running. The stock
+  panel has four steps: the ordered head is incomplete, the receive poll cannot
+  deliver, the poll completes, and pending ring work may remain. The bounded
+  stealing panel has five steps: the ordered head is incomplete, the current
+  NAPI CPU consumes up to k jobs from the device ring, it decrypts them
+  sequentially, each finishes through the normal per-peer completion path, and it
+  rechecks the ordered head so delivery resumes only if ready. A strip below both
+  panels states three invariants: one current NAPI CPU, a per-pass bound, and
+  ordered delivery preserved.}
+  \caption{Stock behavior and one bounded stealing pass, on the same RX/NAPI CPU.
+  (a)~Stock reaches an incomplete ordered head, cannot deliver, and completes the
+  poll while jobs may remain pending in the device-wide ring.
+  (b)~\texttt{wg\_steal} lets that CPU consume up to $k$ jobs from the ring,
+  decrypt them sequentially, complete each through the normal per-peer path, and
+  recheck the head; delivery resumes only once the head is terminal. Normal
+  workers keep running in parallel, so either path may make the head ready. $k$
+  bounds one pass, not one poll; fewer than $k$ may be available, and a stolen
+  job need not belong to the blocked peer. Work stealing changes which context
+  executes decryption, not the order in which packets become visible above
+  WireGuard.}
+  \label{fig:stealing}
+\end{figure*}

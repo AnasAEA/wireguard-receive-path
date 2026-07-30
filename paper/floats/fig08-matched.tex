@@ -1,0 +1,20 @@
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{v2_gate_b.pdf}
+  \Description{Two panels. The left panel plots all thirty-two delivered loads
+  for the off, both, steal4 and bsteal4 conditions on a narrow axis from 3.8010
+  to 3.8030 gigabits per second; every point falls between 3.8012 and 3.8027. The
+  right panel shows eight paired total-CPU differences in core-equivalents with
+  a dashed zero line: five blocks are above zero and three below, the mean line
+  sits just below zero at minus 0.047, and the confidence band crosses zero,
+  extending from about minus 0.245 to plus 0.134.}
+  \caption{Matched-load CPU confirmation: no favorable total-CPU effect was
+  detected. (a)~All 32 exact-window delivered loads by condition against the
+  3.8000-Gb/s target, all far inside the predeclared gates. (b)~The eight paired
+  \texttt{steal4}-minus-\texttt{off} total-CPU differences, the primary endpoint,
+  with mean and CI95; Table~\ref{tab:confirmation} gives the values. The interval
+  spans both a moderate saving and a small cost, so this is a non-detection at
+  the tested matched load, not equivalence, absence of an effect, or a proved
+  null.}
+  \label{fig:matched}
+\end{figure*}

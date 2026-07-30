@@ -81,27 +81,6 @@ delivered 8.99 Gb/s (Figure~\ref{fig:steering}).  The throughput ranges come
 from the committed harness summary; the plotted per-core distribution comes
 from committed CSV evidence.
 
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=\textwidth]{v2_steering.pdf}
-  \Description{Two panels. The left panel is a bar chart of aggregate throughput
-  for eight tunnels: the default address-only hash reaches 4.08 to 4.13 gigabits
-  per second and the port-aware hash reaches 8.99. The right panel plots per-core
-  softirq occupancy against CPU rank for the top twelve ranks. The default hash
-  has one core at 97.6 percent and the rest near zero. The port-aware hash has
-  eight cores between about 15 and 39 percent before falling to zero.}
-  \caption{Port-aware hashing removes a multi-tunnel placement bottleneck, not
-  the single-tunnel one. (a)~Aggregate throughput for eight tunnels under the
-  default address-only hash (\texttt{sd}) and the port-aware hash
-  (\texttt{sdfn}). (b)~Per-core softirq occupancy: the default hash concentrates
-  receive work on one core, the port-aware hash spreads it across roughly eight.
-  Only the top 12 CPU ranks are shown; the rest stay at or below 0.1\% in both
-  settings. Port-aware hashing distributes distinct tunnel flows and cannot split
-  one fixed outer five-tuple. The panel~(a) whisker is an observed range across
-  runs, not a confidence interval; this is a background observation.}
-  \label{fig:steering}
-\end{figure*}
-
 Port-aware hashing therefore addresses a multi-tunnel placement bottleneck.
 It cannot create several RX flows from one tunnel with fixed outer addresses
 and ports.  In the uncapped single-tunnel confirmation, mean softirq
@@ -130,33 +109,6 @@ and from 34.6\% to 3.8\% at 10 us (Figure~\ref{fig:wake-cost}a).  The removed
 fraction increased monotonically from 56\% to 89\% across the tested doses.
 The dose response is consistent with the wake paths acting on premature polls;
 it does not establish an application-level benefit.
-
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=\textwidth]{v2_wake_cost.pdf}
-  \Description{Three panels. The left panel plots wasted polls as a percentage
-  against injected decrypt delay at zero, one, two, five and ten microseconds,
-  with five repetitions per cell, a median line and interquartile whiskers. The
-  off series stays near thirty-four percent across all delays while the both
-  series falls from about fifteen percent to about four percent. The middle panel
-  shows mean wasted-poll duration between about 1.16 and 1.36 microseconds for
-  the load-comparable windows at zero and ten microseconds. The right panel shows aggregate
-  busy core-equivalents, where the off condition reaches about 0.022 and the both
-  condition stays below 0.005.}
-  \caption{The wake-side changes act on premature polls, but the work they remove
-  is cheap in aggregate. (a)~Wasted-poll fraction against injected decrypt delay,
-  all five repetitions per cell with median and interquartile range; the removed
-  share grows with the delay. This dose-response experiment is exploratory.
-  (b)~Mean measured duration of one wasted poll and (c)~the aggregate
-  core-equivalents that the whole wasted-poll population occupied over a 30-s
-  window, for \texttt{off} and \texttt{both} at 0 and 10~us. Panels (b) and (c)
-  are descriptive single-window measurements; the points follow the documented
-  per-cell load-comparability rule, bars mark cell means, and durations include
-  kretprobe overhead, so they are upper bounds. No inferential confidence interval
-  is implied. This scale is consistent with the absence of a clear throughput or
-  aggregate-CPU payoff, but does not prove the wake changes redundant.}
-  \label{fig:wake-cost}
-\end{figure*}
 
 \subsection{Why Premature Polls Are Too Cheap}
 \label{sec:eval-poll-cost}
@@ -200,26 +152,6 @@ The blocked interval is therefore tens of times larger than the approximately
 1.2-us cost of asking prematurely. These episode durations characterize
 receive-path blocking; they are not packet or application latency.
 
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=\textwidth]{v2_blocking.pdf}
-  \Description{Two panels sharing an injected decrypt delay axis at zero, five
-  and ten microseconds. The left panel shows episodes per thirty-second window,
-  with three repetitions per delay spanning roughly 150 thousand to 298 thousand
-  and a median bar. The right panel shows mean episode duration in microseconds,
-  with three repetitions per delay spanning roughly 35 to 94 and a median bar.}
-  \caption{Delivery blocked behind an \textsc{uncrypted} head lasts tens of
-  microseconds, far longer than an empty poll costs. (a)~Classified episode count
-  and (b)~mean episode duration per 30-s window, for three repetitions at each of
-  0, 5, and 10~us injected decrypt delay in the spread-guaranteed rerun; each
-  marker is one repetition and the bar is the median. The in-module classifier
-  separates empty-queue episodes from episodes opened on an \textsc{uncrypted}
-  head; only the latter are shown. These are descriptive mechanism evidence
-  measured by lightweight racy counters, not packet or application latency and
-  not a tested endpoint.}
-  \label{fig:blocking}
-\end{figure*}
-
 \subsection{Selecting the Steal Budget}
 \label{sec:evaluation-budget}
 
@@ -255,7 +187,7 @@ order; bsteal4 combines the wake-side changes with steal4.  All 48 runs use
 instantiation as the selection study after a controlled reset.  All knob,
 structure, raw-identity, per-core, and dmesg gates passed.
 
-Figure~\ref{fig:gate-a} displays every paired steal4-minus-off block.  Mean
+Figure~\ref{fig:saturated} displays every paired steal4-minus-off block.  Mean
 throughput increased by 0.0818 Gb/s, or 1.96\%, with bootstrap CI95
 [+0.0343,+0.1297] Gb/s.  Nine of 12 blocks were favorable and the exact
 two-sided sign-flip test gives $p=0.0103$.  Mean total busy CPU fell by
@@ -264,28 +196,7 @@ favorable and the exact test reaches its two-sided resolution floor,
 $p=0.000488$.  Both declared co-primary endpoints therefore pass in the
 favorable direction.
 
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=\textwidth]{v2_gate_a.pdf}
-  \Description{Two paired-difference panels, each with twelve blocks on the
-  horizontal axis and a dashed zero line. The left panel shows throughput
-  differences in gigabits per second: nine blocks are above zero and three below,
-  with a mean of about plus 0.08 and a confidence band that excludes zero. The
-  right panel shows total busy CPU differences in core-equivalents: all twelve
-  blocks are below zero, with a mean of about minus 0.18 and a confidence band
-  that excludes zero.}
-  \caption{Saturated paired confirmation: both declared co-primary endpoints move
-  in the favorable direction. Each point is one within-block
-  \texttt{steal4}-minus-\texttt{off} difference across the 12 randomized blocks;
-  (a)~throughput and (b)~total busy CPU. Filled markers are favorable blocks, open
-  markers unfavorable; the dashed line is zero, the solid line the mean, and the
-  band the paired-bootstrap CI95. Table~\ref{tab:confirmation} carries the
-  effect sizes, intervals, exact $p$ values, and the secondary derived efficiency
-  endpoint. Gate A and Gate B ran on the same CloudLab instantiation after
-  controlled resets, so these are paired confirmations, not independent
-  fresh-node replications.}
-  \label{fig:gate-a}
-\end{figure*}
+\input{floats/fig07-saturated}
 
 The secondary derived efficiency increased by 0.0506 Gb/s/CE, or 5.83\%,
 with CI95 [+0.0427,+0.0582], favorable in all 12 blocks
@@ -315,7 +226,7 @@ are far inside the predeclared 5\% absolute and 1.5\% paired gates.
 The artifact set contains 1,280 unique block/position/CPU tuples, exactly 32
 raw \texttt{iperf3} JSON files, no Sockperf file, and no relevant dmesg record.
 
-Figure~\ref{fig:gate-b} shows both the load check and all eight primary paired
+Figure~\ref{fig:matched} shows both the load check and all eight primary paired
 CPU differences.  The steal4-minus-off mean is -0.047 CE (-1.17\%), with
 CI95 [-0.245,+0.134] CE.  Three of eight blocks favor steal4 and the exact
 test gives $p=0.6562$.  We therefore detect no favorable total-CPU effect at
@@ -323,26 +234,7 @@ the tested matched load.  The interval includes both a moderate saving and a
 small cost, so the experiment does not establish equivalence or absence of an
 effect.  No secondary contrast was detected after Holm adjustment.
 
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=\textwidth]{v2_gate_b.pdf}
-  \Description{Two panels. The left panel plots all thirty-two delivered loads
-  for the off, both, steal4 and bsteal4 conditions on a narrow axis from 3.8010
-  to 3.8030 gigabits per second; every point falls between 3.8012 and 3.8027. The
-  right panel shows eight paired total-CPU differences in core-equivalents with a
-  dashed zero line: five blocks are above zero and three below, the mean line sits
-  just below zero at minus 0.047, and the confidence band crosses zero, extending
-  from about minus 0.245 to plus 0.134.}
-  \caption{Matched-load CPU confirmation: no favorable total-CPU effect was
-  detected. (a)~All 32 exact-window delivered loads by condition against the
-  3.8000-Gb/s target, all far inside the predeclared gates. (b)~The eight paired
-  \texttt{steal4}-minus-\texttt{off} total-CPU differences, the primary endpoint,
-  with mean and CI95; Table~\ref{tab:confirmation} gives the values. The
-  interval spans both a moderate saving and a small cost, so this is a
-  non-detection at the tested matched load, not equivalence, absence of an
-  effect, or a proved null.}
-  \label{fig:gate-b}
-\end{figure*}
+\input{floats/fig08-matched}
 
 Descriptive counters show that the mechanism still activated below the
 uncapped ceiling.  In the two conditions without wake suppression, the mean

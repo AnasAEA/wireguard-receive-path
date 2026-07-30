@@ -4,13 +4,27 @@ TECTONIC ?= tectonic
 PDFLATEX ?= pdflatex
 BIBTEX ?= bibtex
 
+SECTION_SOURCES := abstract.tex \
+	01-introduction.tex 02-background.tex 03-diagnosis.tex 04-design.tex \
+	05-evaluation.tex 06-related.tex 07-conclusion.tex
+FLOAT_SOURCES := $(wildcard floats/*.tex)
+TABLE_SOURCES := $(wildcard tables/*.tex)
+SCAFFOLD_FIGURE_PDFS := \
+	figures/conceptual/v2_stock_vs_steal.pdf \
+	figures/generated/v2_steering.pdf \
+	figures/generated/v2_wake_cost.pdf \
+	figures/generated/v2_blocking.pdf \
+	figures/generated/v2_gate_a.pdf \
+	figures/generated/v2_gate_b.pdf
+V3_FIGURE_PDFS := $(wildcard figures/conceptual/v3_*.pdf) \
+	$(wildcard figures/generated/v3_*.pdf)
+
 .PHONY: all figures clean distclean
 
 all: main.pdf
 
-main.pdf: main.tex abstract.tex 02-introduction.tex \
-	03-background-motivations.tex 04-contributions.tex 05-evaluation.tex \
-	06-related.tex 07-conclusion.tex reference.bib
+main.pdf: main.tex $(SECTION_SOURCES) $(FLOAT_SOURCES) $(TABLE_SOURCES) \
+	$(SCAFFOLD_FIGURE_PDFS) $(V3_FIGURE_PDFS) reference.bib
 	@if command -v $(LATEXMK) >/dev/null 2>&1; then \
 		$(LATEXMK) $(LATEXMKFLAGS) main.tex; \
 	elif command -v $(TECTONIC) >/dev/null 2>&1; then \
