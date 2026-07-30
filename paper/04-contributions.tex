@@ -4,12 +4,12 @@
 \setlength{\emergencystretch}{1.5em}
 
 Section~\ref{sec:background} left ordered delivery stopped at an incomplete
-head while pending decrypt work remained in the shared ring.  This section
-specifies what we changed at that point.  We describe two kinds of
-intervention, and the distinction between them organizes the section.
-Wake-side mechanisms change \emph{when} the receive poll runs; bounded work
-stealing changes \emph{who} performs the pending decryption the poll is waiting
-on.  We first state the execution model precisely
+head while decrypt work could still remain pending in the shared ring.  This
+section specifies what we changed at that point.  We describe two kinds of
+intervention, and the distinction between them organizes the section.  Wake-side
+mechanisms change \emph{when} the receive poll runs; bounded work stealing
+changes which context can service pending decrypt work while delivery is
+blocked.  We first state the execution model precisely
 (Section~\ref{sec:design-model}) and show how a stall is detected
 (Section~\ref{sec:design-detection}), then present the wake-side mechanisms and
 why they cannot service pending work (Section~\ref{sec:design-wake}), and then
@@ -42,8 +42,8 @@ This is the execution-order inversion of
 Section~\ref{sec:background-inversion}, seen from the implementation side: when
 worker completion order and arrival order differ, an invocation of the NAPI
 consumer can reach an incomplete head and make no delivery progress while
-pending decrypt jobs remain in the shared device ring.  Those two conditions
-together define the state the rest of this section acts on.
+decrypt jobs may still remain pending in the shared device ring.  This
+combination defines the state the rest of this section acts on.
 
 \subsection{Detecting an Ordered-Head Stall}
 \label{sec:design-detection}
@@ -108,7 +108,7 @@ missing prerequisite.
 \subsection{Bounded Receive-Side Work Stealing}
 \label{sec:design-steal}
 
-Supplying that missing prerequisite is what bounded work stealing does.  The
+Servicing shared pending work is what bounded work stealing does.  The
 blocked poll is the one context that has already observed the stall, and it has
 no delivery work to do until the head completes; the mechanism gives it
 something useful to do with that interval.

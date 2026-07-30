@@ -146,13 +146,14 @@ that this context can perform.
 \subsection{From Premature Wakes to Pending Decrypt Work}
 \label{sec:background-wake}
 
-There are two ways an inversion wastes the receive core, and they cost very
-differently. The visible symptom is \emph{premature polls}: a completed non-head
-packet wakes the poll, which runs, finds the head still \textsc{uncrypted}, and
-delivers nothing. Wake-side changes target these polls, and they work. Two
-composable changes, described in Section~\ref{sec:design-wake}, cut the
-wasted-poll fraction from about 27\% to 13--15\%, and the share they remove
-grows as decryption is slowed, which is consistent with the intended mechanism.
+An inversion affects receive processing in two ways, and they have very
+different measured costs. The visible symptom is \emph{premature polls}: a
+completed non-head packet wakes the poll, which runs, finds the head still
+\textsc{uncrypted}, and delivers nothing. Wake-side changes target these polls,
+and they work. Two composable changes, described in
+Section~\ref{sec:design-wake}, cut the wasted-poll fraction from about 27\% to
+13--15\%, and the share they remove grows as decryption is slowed, which is
+consistent with the intended mechanism.
 
 Yet we detect no throughput or aggregate-CPU benefit from removing premature
 polls on this hardware. Over a measurement window, the summed duration of all

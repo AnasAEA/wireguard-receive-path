@@ -7,8 +7,8 @@ pending in the shared ring.
 
 We present \texttt{wg\_steal}, a bounded mechanism for servicing this pending
 work. When ordered delivery blocks on an incomplete head, the current
-NAPI/softirq context can synchronously consume and decrypt up to four
-successfully available jobs from the device-wide ring per stealing pass.
+NAPI/softirq context can synchronously consume and decrypt jobs from the
+device-wide ring, with at most four successful consumes per stealing pass.
 Normal decrypt workers continue in parallel, and delivery still advances only
 through the existing per-peer ordered queue.
 
