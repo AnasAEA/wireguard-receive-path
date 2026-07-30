@@ -1,0 +1,75 @@
+% Conceptual figure C1 -- WireGuard receive-path overview.
+% Owner: narrative writer. Vector standalone TikZ; compiled to c1_recv_overview.pdf
+% and included by paper/03-background-motivations.tex.
+% Color semantics (Okabe-Ito, color-blind safe), reinforced by text labels and
+% line styles: amber = pending/incomplete, teal = decrypted/ready,
+% blue = the NAPI context, dark = ordering barrier.
+\documentclass[border=3pt]{standalone}
+\usepackage{tikz}
+\usepackage[T1]{fontenc}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+
+\definecolor{cAmber}{HTML}{E69F00}
+\definecolor{cTeal}{HTML}{009E73}
+\definecolor{cBlue}{HTML}{0072B2}
+\definecolor{cInk}{HTML}{222222}
+
+\begin{document}
+\begin{tikzpicture}[
+  font=\sffamily\small,
+  >={Latex[length=2mm]},
+  box/.style={draw=cInk,rounded corners=1.5pt,minimum height=7mm,inner sep=3pt,align=center},
+  hw/.style={box,fill=black!5},
+  napi/.style={box,fill=cBlue!12,draw=cBlue!70!black},
+  ring/.style={box,fill=cAmber!25,draw=cAmber!80!black,minimum width=26mm},
+  worker/.style={box,fill=cTeal!16,draw=cTeal!60!black,minimum width=14mm},
+  slot/.style={draw=cInk,minimum width=9mm,minimum height=6.5mm,inner sep=1pt},
+  flow/.style={->,thick,cInk},
+  consume/.style={->,thick,cAmber!80!black},
+  setst/.style={->,densely dashed,cTeal!60!black},
+  role/.style={font=\footnotesize\itshape,text=cInk}
+]
+
+% ---------- ingress row (distinct from WireGuard's per-peer NAPI) ----------
+\node[hw]   (nic)     at (0,0)   {NIC};
+\node[hw]   (rxq)     at (2.0,0) {hardware\\RX queue};
+\node[hw]   (ingress) at (4.7,0) {NIC NAPI /\\UDP receive};
+\node[box]  (enqueue) at (7.5,0) {WireGuard\\enqueue};
+\draw[flow] (nic) -- (rxq);
+\draw[flow] (rxq) -- (ingress);
+\draw[flow] (ingress) -- (enqueue);
+
+% ---------- ordering path: per-peer ordered queue and its single consumer ----------
+\node[slot,fill=cAmber!25] (s1) at (3.7,-1.95) {P1};
+\node[slot,fill=cTeal!16]  (s2) at (4.6,-1.95) {P2};
+\node[slot,fill=cAmber!25] (s3) at (5.5,-1.95) {P3};
+\node[font=\footnotesize] at (4.6,-1.08) {per-peer ordered queue};
+\node[font=\scriptsize] at (3.7,-1.45) {head};
+\draw[cInk,line width=1pt] ([xshift=-1.5pt]s1.north west) -- ([xshift=-1.5pt]s1.south west);
+\node[napi] (poll) at (1.55,-1.95) {per-peer WG\\NAPI poll};
+\node[role,align=center] at (1.55,-2.72) {single consumer};
+\node[hw] (stack) at (-0.65,-1.95) {network\\stack};
+\draw[flow] (s1.west) -- (poll.east);
+\draw[flow] (poll.west) -- node[below=0.5mm,font=\scriptsize]{deliver} (stack.east);
+
+% ---------- shared consumption path: device ring and per-CPU workers ----------
+\node[ring]   (ring) at (8.0,-1.95) {device-wide decrypt ring};
+\node[worker] (w0) at (6.1,-3.75) {worker};
+\node[worker] (w1) at (8.0,-3.75) {worker};
+\node[worker] (w2) at (9.9,-3.75) {worker};
+
+% enqueue publishes the same packet to both structures
+\draw[flow] (enqueue.south west) to[out=-125,in=45] (s3.north east);
+\draw[consume] (enqueue.south) -- node[right,font=\scriptsize]{publish} (ring.north);
+
+% scheduled per-CPU workers consume from the same ring
+\draw[consume] (ring) -- (w0);
+\draw[consume] (ring) -- (w1);
+\draw[consume] (ring) -- (w2);
+
+% workers publish completion state back into the ordered slots
+\draw[setst] (w0.north) to[out=115,in=-90] (s1.south);
+\draw[setst] (w1.north) to[out=125,in=-90] (s3.south);
+
+\end{tikzpicture}
+\end{document}

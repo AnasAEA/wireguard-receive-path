@@ -1,0 +1,105 @@
+\section{Introduction}
+\label{sec:introduction}
+
+WireGuard decrypts a tunnel's packets in parallel to raise throughput, yet its
+receive implementation hands them to the network stack in their per-peer queue
+order. On the receive path, each data packet is recorded in a per-peer queue
+and, at the same time, published to a device-wide ring that per-CPU workers
+drain and decrypt~\cite{donenfeld2017,wireguard-linux}. Parallel decryption is
+what lets a single tunnel use more than one core. Preserving the per-peer queue
+order is a correctness property of this receive path: the packet due next must
+be committed before any packet behind it. These two requirements meet at one
+difficult point. The packet due for delivery next may be one of the last to
+finish decrypting.
+
+Consider two packets from one tunnel. \texttt{P1} arrives first and becomes the
+ordered head; \texttt{P2} arrives behind it. Both are published to the shared
+decrypt ring, and \texttt{P2} completes before \texttt{P1}. \texttt{P2} is now
+decrypted, but it cannot be delivered: the
+receive poll advances the per-peer queue only from its head, and the head,
+\texttt{P1}, is still incomplete. The poll reaches \texttt{P1}, stops, and
+delivers nothing, even though ready data waits behind it and pending decrypt
+work may still sit in the shared ring. We call this an execution-order
+inversion. The delivery context has encountered an ordering barrier while
+decrypt work remains available through a separate workqueue path. Ordered
+delivery itself is correct here; the inefficiency is that the poll completes
+without delivery while useful work may remain available.
+
+This inversion matters most in the single-tunnel case we tested. On a multicore
+receiver, the NIC hashes each packet's flow to a receive queue, and distinct
+flows can land on distinct cores~\cite{linux-napi,salim2001beyond}. Under the
+outer-flow hashing configuration in our testbed, port-aware steering spread
+\emph{many} tunnels across queues, whereas one tunnel's fixed outer five-tuple
+mapped to one hardware receive queue; that peer's ordered queue also had a
+single NAPI consumer. In our uncapped single-tunnel campaign, softirq
+processing was near one full core-equivalent. This observation is consistent
+with the pinned receive path approaching its binding limit; it does not make a
+universal claim about every possible steering configuration or deployment.
+
+Because a completed non-head packet wakes the receive poll, an inversion
+produces polls that run before the head is ready and deliver nothing.
+Suppressing those premature wakes is a natural first step. Related work moved
+WireGuard's NAPI/GRO stage from softirq into kthreads or
+workqueues~\cite{mounah2025}, addressing a priority imbalance in a many-peer
+receive path. We instead implemented two composable wake-side changes that
+remove premature wakes directly. They cut the wasted-poll fraction from about
+27\% to 13--15\% across peer counts, and their effect strengthens as decryption
+slows, consistent with acting on the inversion. Direct accounting, however,
+shows the reclaimed work is small: the entire population of wasted polls
+occupies only about two hundredths of a core on the tested hardware. Each
+removed event is cheap, so we detect no throughput or aggregate-CPU benefit on
+this platform. The wake-side changes are real and work as intended; they are
+simply not where the detectable cost lives.
+
+The quantity that matters is not how often the poll fires early, but how long
+delivery stays blocked behind an incomplete head. Classified instrumentation
+shows those intervals last tens of microseconds, much longer than an empty
+poll. The measurements are consistent with delayed service of pending decrypt
+work, but do not separately identify queueing delay, worker scheduling, and
+cryptographic execution time. \texttt{wg\_steal} acts directly on work that is
+still pending in the ring. When ordered delivery stalls behind an incomplete
+head, the current NAPI/softirq CPU performs a bounded steal pass before the poll
+completes. It sequentially consumes and decrypts up to the configured number of
+successfully available jobs from the device-wide ring; a consumed job need not
+belong to the blocked peer. Each completion follows WireGuard's normal path,
+and delivery resumes only if the ordered head becomes ready. A pass may stop
+early, normal workers continue in parallel, and a later incomplete-head
+encounter in the same poll may start another pass. Packet order is never
+bypassed.
+
+We evaluate a bounded budget of four jobs per stealing pass in two paired
+confirmations on 10-GbE CloudLab hardware. In the uncapped saturated
+single-tunnel regime, where RX/softirq processing was near one full
+core-equivalent, stealing raised throughput by 1.96\% and reduced total busy CPU
+by 3.66\%, the two co-primary endpoints. At an exactly matched delivered load near 3.8~Gb/s, no
+favorable CPU effect was detected: the estimate was $-1.17\%$ (CI95
+$[-0.245,+0.134]$ core-equivalents), favorable in 3/8 blocks. Descriptive
+mechanism
+counters show the classified blocked-head count fell by approximately 98.7\%
+while the stealing path pulled about 2.32 million jobs per measurement window,
+so the mechanism remained active even where its aggregate-CPU effect was not
+detectable. This cross-regime pattern is consistent with stealing becoming
+measurable as the pinned receive path approaches its binding limit. It does not
+establish a saturation threshold or a treatment-by-saturation interaction, and
+we make no user-visible latency claim.
+
+This paper makes the following contributions.
+\begin{itemize}
+  \item A source-level characterization of execution-order inversion and
+    ordered-head blocking in WireGuard's parallel receive path
+    (Section~\ref{sec:background}, Section~\ref{sec:design-model}).
+  \item Instrumentation that separates premature polling from longer-lived
+    incomplete-head waiting and quantifies the cost of each
+    (Section~\ref{sec:eval-poll-cost}, Section~\ref{sec:eval-blocking}).
+  \item \texttt{wg\_steal}, a bounded, ordering-preserving mechanism that lets a
+    blocked receive context perform pending decrypt work from the device-wide
+    ring (Section~\ref{sec:design-steal}).
+  \item A paired CloudLab evaluation that detects a throughput and total-CPU
+    benefit in the uncapped saturated regime and reports a valid matched-load
+    CPU non-detection near 3.8~Gb/s (Section~\ref{sec:eval-gatea},
+    Section~\ref{sec:eval-gateb}).
+  \item An explicit account of the mechanism's limits, including fairness and
+    softirq-duration trade-offs and the absence of a valid user-visible latency
+    result (Section~\ref{sec:design-limitations},
+    Section~\ref{sec:eval-limitations}).
+\end{itemize}

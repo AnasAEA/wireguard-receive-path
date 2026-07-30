@@ -1,0 +1,41 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+WireGuard's parallel decryption and ordered delivery create an execution-order
+inversion: a later packet can finish before the ordered head, and the receive
+path's ordered delivery then stalls while useful decrypt work may remain
+pending. We showed that
+suppressing the premature polls this inversion produces is real but reclaims
+little CPU on the tested hardware, because the entire empty-poll population
+occupies only about two hundredths of a core. The longer-lived phenomenon is
+the tens-of-microseconds interval during which delivery remains blocked behind
+an incomplete head. These intervals are much longer than an empty poll and are
+consistent with delayed service of pending decrypt work, although our
+instrumentation does not isolate worker scheduling as the sole cause.
+\texttt{wg\_steal} targets work still
+available in the device-wide ring: the current NAPI/softirq CPU performs a
+bounded steal pass before the poll completes, entirely within WireGuard's
+existing ordering.
+
+In the uncapped saturated single-tunnel regime, RX/softirq processing was near
+one full core-equivalent. Stealing raised throughput and reduced total CPU, the
+two co-primary endpoints. At an exactly matched load near 3.8~Gb/s, no
+favorable CPU effect was detected, even though descriptive mechanism counters
+show the classified blocked-head count fell by approximately 98.7\%. This
+cross-regime pattern is consistent with the benefit becoming measurable as the
+pinned receive path approaches its binding limit. The two campaigns do not
+establish that saturation caused the difference, a saturation threshold, or a
+formal treatment-by-saturation interaction, and we make no user-visible latency
+claim.
+
+The mechanism is a research prototype, and its limits point to concrete next
+steps. Stolen decryption runs in softirq and is not charged to NAPI's delivery
+budget, so a production design should account that work against a scheduling
+budget to bound softirq duration and to measure per-peer fairness, especially
+because a stolen job may belong to another peer. The effect should be validated
+across NICs, CPUs, and kernel versions, and the withdrawn closed-loop latency
+probe should be replaced by a loss-tolerant, open-loop study. More broadly, the
+result frames a question for any ordered parallel receive path: when a delivery
+consumer encounters an ordering barrier while work remains available through
+another scheduling path, letting it advance that work under a strict bound is a
+lever worth measuring when one receive path approaches its processing limit.
