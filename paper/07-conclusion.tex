@@ -1,33 +1,30 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-WireGuard's parallel decryption and ordered delivery create an execution-order
-inversion: a later packet can finish before the ordered head, and the receive
-poll may then make no delivery progress even though decrypt work can remain
-available.
-The wake mechanisms removed many premature polls, but the entire measured
-population occupied only about $0.02$ CE on the tested receiver.
-Incomplete-head episodes lasted tens of microseconds, much longer than one
-empty poll, and were consistent with delayed service of pending decrypt work.
-Our instrumentation does not isolate worker scheduling as the sole cause.
+Parallel decryption and ordered delivery each behave correctly and can still
+combine into a receive-path stall. On the tested single tunnel, a packet that
+arrives later can finish decrypting first, and delivery then sits at an
+unfinished head with nothing it may release.
 
-\texttt{wg\_steal} acts on that pending work. Before the blocked poll completes,
-the current NAPI/softirq CPU may perform a bounded steal pass on the shared
-device ring. Normal workers continue, and completed packets still traverse
-WireGuard's ordered-delivery path.
+Our first explanation was the visible symptom. Two wake-side mechanisms removed
+many of the polls that ran before the head could advance, but direct accounting
+showed that the whole measured population occupied only about $0.02$~CE on the
+tested receiver, far too little to explain the limit we were chasing. The
+mechanisms did what they were built to do; they were aimed at the wrong cost.
 
-In the uncapped saturated single-tunnel regime, RX/softirq processing was near
-one full core-equivalent. Stealing raised throughput and reduced total CPU, the
-two co-primary endpoints. At an exactly matched load near 3.8~Gb/s, no
-favorable CPU effect was detected, even though descriptive mechanism counters
-showed that the classified blocked-head count fell by approximately 98.7\%.
-Together, the campaigns are consistent with a detectable payoff as the pinned
-receive path approaches its processing limit. They establish neither a
-saturation threshold, a causal saturation effect, nor a formal interaction.
+Bounded work stealing acts on the longer interval instead. When ordered delivery
+reaches an unfinished head, the receive context consumes a bounded number of
+jobs from the shared decrypt ring and decrypts them itself, while normal workers
+continue and packets still complete through WireGuard's existing ordered path.
 
-The mechanism remains a research prototype. Stolen decryption is not charged
-to NAPI's delivery budget, and a stolen job may belong to another peer. Before
-production use, the design needs explicit CPU-time accounting, per-peer
-fairness measurements, and validation across NICs, CPUs, and kernels. A
-loss-tolerant, open-loop experiment is also needed before making any
-user-visible latency claim.
+In the saturated confirmation, throughput increased by 1.96\% while total busy
+CPU decreased by 3.66\%: the receiver carried more traffic for less aggregate
+CPU. At an exactly matched load near 3.8~Gb/s, strong mechanism activation
+produced no detected favorable CPU effect. Read together, the two campaigns mark
+the operating boundary of what we demonstrate rather than a threshold we
+establish (Section~\ref{sec:evaluation-comparison}).
+
+The mechanism remains a research prototype. Four steps stand between it and a
+production design: explicit accounting for stolen work against a CPU-time
+budget, measured fairness across peers, validation on other kernels and
+platforms, and a loss-tolerant latency study before any latency claim is made.
