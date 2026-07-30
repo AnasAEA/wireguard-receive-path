@@ -1,9 +1,141 @@
 \section{Diagnosing the Bottleneck}
 \label{sec:diagnosis}
+\begingroup
+\setlength{\emergencystretch}{1.5em}
 
-\noindent\emph{Intermediate v3 compilation scaffold. Writer A will replace
-this notice with the diagnosis prose; it makes no scientific claim.}
+This section reports the measurements that located the cost, in the order in
+which they changed our mind. We first separate what receive steering fixes from
+what it leaves, then test the explanation the symptom suggests, then measure what
+that explanation is actually worth, and finally measure the interval it left
+unexplained.
+
+\subsection{Receive Steering: What It Solves}
+\label{sec:diagnosis-steering}
+
+We first isolate the effect of receive steering, because it removes a real
+bottleneck in the tested multi-tunnel case, and that is not the one the rest of
+this paper is about.
+
+Several tunnels between the same two hosts share a source and a destination
+address. The tested NIC's default address-only hash (\texttt{sd}) therefore sent
+all of them to one receive queue: eight tunnels delivered 4.08--4.13~Gb/s, and
+the hottest CPU was fully busy with approximately 97.6\% of its time in softirq.
+Adding the UDP source and destination ports to the hash (\texttt{sdfn}) gave
+those tunnels distinct hash inputs. They spread across roughly eight receive
+cores and delivered 8.99~Gb/s (Figure~\ref{fig:steering}).
 
 \input{floats/fig04-steering}
+
+Port-aware steering therefore solves aggregate placement for several tunnels: it
+is the right fix for the multi-tunnel case, and it nearly doubles what that case
+achieves. It cannot subdivide the tunnel we study. That tunnel's outer
+five-tuple is fixed, so every packet it carries hashes to the same receive queue
+and reaches the same ordered-delivery consumer, whatever the inner workload
+contains. Distributing tunnels and advancing one tunnel are different problems,
+and only the first has been solved here.
+
+\subsection{First Hypothesis: Premature Polls}
+\label{sec:diagnosis-wakes}
+
+We next test the explanation the symptom offers. A premature poll is a poll
+scheduled before the ordered head can advance. A packet that is not the head
+completes, its completion wakes the receive path, and the invocation that
+follows meets the same unfinished head and delivers nothing. If those
+invocations were where the CPU went, suppressing them would recover it.
+
+Two composable mechanisms suppress them, and
+Section~\ref{sec:design-wakes} gives their protocols. Consumer-side suppression
+(\texttt{wg\_supp}) drops a reschedule that would only re-observe the unfinished
+head, and producer-side head gating (\texttt{wg\_headwake}) wakes the receive
+path when the packet it is waiting for becomes ready. Both act on scheduling.
+Neither changes the state of the unfinished head, so neither can shorten an
+episode whose missing prerequisite is the decryption itself.
+
+Poll composition shows that they act as designed. In a peer sweep at 8, 16, 32,
+and 64 peers, the share of poll invocations that delivered nothing was about
+27\% in stock and fell to 13--15\% with both mechanisms enabled. Slowing
+decryption strengthened the effect: across the five injected delays, the share
+removed rose from 56\% to 89\% (Figure~\ref{fig:wake-cost}a). What did not
+follow was performance. We detected no wake-side throughput improvement in these
+campaigns, which is why the next question is not whether the events were removed
+but what they were worth.
+
 \input{floats/fig05-wake-cost}
+
+\subsection{Direct Cost Accounting}
+\label{sec:diagnosis-cost}
+
+Direct accounting then tests whether the removed events were expensive. We
+report CPU cost in \emph{core-equivalents} (CE): one core-equivalent is the CPU
+time produced by one fully busy core during the measurement window, so 4~CE
+means four continuously busy cores, or the same total spread across more.
+
+The event a probe can count is not quite the event the mechanisms target. A
+premature poll is the conceptual scheduling event; an \emph{empty poll} is a
+measured poll invocation that delivers zero packets. A poll that finds an empty
+queue also delivers zero, so the measured population is a superset of the
+premature one. That difference runs in the safe direction: the cost of the
+measured population is an upper bound on the cost of the population we set out
+to remove.
+
+A BPF kretprobe summed the duration of receive-poll invocations that returned
+zero over 30-s windows. One measured empty poll occupied approximately
+1.14--1.36~us, and the plotted load-comparable subset follows the committed
+per-cell selection rule (Figure~\ref{fig:wake-cost}b,c). Probe overhead is
+included in every one of those measurements, so each is an upper bound on the
+uninstrumented function. In aggregate, the stock population at native decrypt
+cost came to 0.0219~CE over the window, and a comparable window at 10~us of
+injected delay came to 0.0231~CE. The complete measured population of empty
+polls thus occupied about 2\% of one CPU core.
+
+The wake mechanisms removed the events they targeted, but those events were too
+cheap to explain the processing limit measured on this receiver. That is a
+statement about one measured population on one tested receiver. It does not make
+premature polls irrelevant elsewhere, and it does not make the wake mechanisms
+redundant.
+
+\subsection{Longer Incomplete-Head Intervals}
+\label{sec:diagnosis-blocking}
+
+If the cost is not in how often the receive path runs early, the remaining
+candidate is how long it spends unable to advance. An in-module classifier
+separates two cases that look alike from outside: an episode that opens on an
+empty queue, and an episode that opens on an ordered head that is present but
+still unfinished. Only the second class is reported here.
+
+In the rerun in which every delay setting received three separate 30-s
+repetitions, the classifier recorded approximately 150,000 to 298,000
+unfinished-head episodes per window, with repetition means from 35 to 94~us
+(Figure~\ref{fig:blocking}). At most about 1\% of episodes exceeded 1~ms. These
+intervals are tens of times longer than the execution of one empty poll, which
+is the comparison that matters: the expensive quantity is the waiting, not the
+asking.
+
 \input{floats/fig06-blocking}
+
+Three limits apply to this evidence, and they apply here rather than each time
+the numbers reappear. The counters are lightweight racy accumulators, so they
+support ratios and orders of magnitude rather than exact concurrent accounting.
+The durations describe receive-path blocking and are not packet or application
+latency. And the measurement does not isolate worker scheduling as the sole
+cause of the interval: it establishes a long window during which decrypt work
+may still be waiting for service, without dividing that window into queueing,
+scheduling, and cryptographic time.
+
+\subsection{Design Implication}
+\label{sec:diagnosis-implication}
+
+The two measurements point the same way. Suppressing premature scheduling
+removed real events, and direct accounting showed that those events were not the
+dominant measured cost. The interval behind an unfinished head is tens of times
+longer, and during it a context that is capable of useful work has none it is
+allowed to do.
+
+The next mechanism should therefore change what the blocked receive context may
+do, not when it runs. If pending decrypt work is available while delivery
+cannot advance, the context that discovered the stall is in a position to
+service some of it, provided the bound on that work is small and the ordered
+release path is left alone. Section~\ref{sec:design} specifies the receive path
+this produces, together with the ownership and ordering argument that makes it
+safe to place decryption in that context.
+\par\endgroup
