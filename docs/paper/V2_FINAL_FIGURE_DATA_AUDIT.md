@@ -1,0 +1,33 @@
+# V2 Final Quantitative Figure-Data Audit
+
+Audited integration base:
+`ca50136ce4f58be1ce737908eb850c33681c48de`.
+
+Generator: `scripts/paper/make_figures_v2.py --all`. It parses committed
+artifacts, asserts headline values, and writes vector PDFs. No panel uses
+manually substituted observations. The only source-selection correction made
+in this audit is documented in `V2_COST_PROVENANCE_AUDIT.md`.
+
+| Figure | Source and inclusion | Transformation and checks | Scientific status and disposition |
+|---|---|---|---|
+| **V2-4 Receive steering** | `data/cloudlab/cpu_sd_spread.csv` (SHA-256 `191e63593eb95c3d1a133117332aaad51c06bfe73d44402aa50b6fa35deb30c2`) and `cpu_sdfn_spread.csv` (`d9c3cf88e4bfa5281f12480feefa8acd5da6b99b41e125531dc2c70edc355ec8`), raw commit `61c0991586ff2fe9c4da19ed74366404ee5df46e`. All 40 CPU rows per condition are parsed. Throughput comes from the committed raw experiment log because no machine-readable summary was retained. | Rows are sorted by softirq percentage; the hottest 12 are displayed. The generator asserts that every omitted rank is at most 0.1%. Default throughput is 4.08--4.13 Gb/s; port-aware throughput is 8.99 Gb/s; the hottest default core is 97.6% softirq. No observation is duplicated. | Background/descriptive evidence under the tested hashing and eight-tunnel topology. Rank truncation is disclosed. It does not establish a universal WireGuard steering limit. **Pass.** |
+| **V2-5a Wake validation** | `data/cloudlab/decsweep_20260706_0321.csv` (SHA-256 `f8152062ae309878b774b701834943e92fbb0d33b0a03baa8d38f5a810918ebc`), raw commit `cc5a9204f6c5f689d1aa8f08056a517afaae7305`. All 50 `status=ok` rows: five delays, two conditions, five repetitions per cell. | Delay ns is converted to us and fractions to percent. Every point is shown with deterministic horizontal dodge; summaries are median and IQR. Off/both medians are 34.39/15.16, 34.74/12.84, 34.81/12.00, 33.34/7.50, and 34.61/3.82%. The corresponding removed fractions are 56, 63, 66, 78, and 89%. | Exploratory/descriptive mechanism validation, not a performance endpoint. No rows omitted or duplicated. **Pass.** |
+| **V2-5b/c Empty-poll cost** | Five BPF windows selected by the per-cell provenance rule: `_0613/d0/off`, `_0539/d0/both`, `_0613/d0/both`, `_0613/d10000/off`, and `_0539/d10000/both`. Exact SHA-256 values and exclusions are in `V2_COST_PROVENANCE_AUDIT.md`. | Parse `@wasted` and `@wasted_ns`; compute `mean_us=ns/count/1000` and `CE=ns/(30e9)`. Every selected window is a point; bars/ticks are cell means. The plotted durations span 1.1558--1.3593 us. Native/off is 0.0218908 CE and 10-us/off is 0.0231440 CE. `_0539/d10000/off` is no longer plotted because common load was not demonstrated. No connector interpolates between categorical delays. | Descriptive, probe-inclusive upper-bound accounting. No inferential interval. The broader valid per-poll timing evidence remains 1.14--1.36 us. **Corrected and pass.** |
+| **V2-6 Classified incomplete-head episodes** | Preferred spread-guaranteed rerun `data/cloudlab/stallclass_20260710_0332.csv` (SHA-256 `1089c65b7619d8fa86b3ec4346723e3829747321ed5100d4b4178b59a9a9a688`), raw commit `d0ea83bd1a1be079b4a939bd501e68d5cf407f45`, analysis commit `35142b66e760b3f1fb8cae1af7fadcfd6fda8838`. Nine `class=uncrypt` rows: three repetitions at 0, 5, and 10 us. The earlier `stallclass_20260709_0727.csv` is superseded and excluded. | All nine classified observations are shown. Episode counts are 150,175--297,735. Mean episode durations are 34.6--93.9 us (reported as approximately 35--94 us). The largest above-1-ms share is 1.016%, supporting “at most about 1%.” Cell medians are descriptive. | Descriptive mechanism evidence, not packet or user-visible latency. No row omission, duplicate, stale rerun, or condition mismatch. **Pass.** |
+| **V2-7 Saturated confirmation** | `data/cloudlab/confirm_20260716_090437.csv` (SHA-256 `b08287815cb146683c72e45573f299bb4f430e08041bfba6d8342821d8cf97b0`), raw commit `fc9fd60d2fcd695884379ec984fc83df94ffc0fe`; analysis `confirm_20260716_090437.analysis.txt` (SHA-256 `7894161281248b2e235a6e1e1ff5e2cef3d29f66eb01fe59d3870c941dc85634`), commit `87fb8d40536cf13cbe359037e4298e9fec890c52`. Twelve complete randomized paired blocks; all 12 `steal4-off` differences are plotted for each co-primary endpoint. | Throughput mean +0.0818 Gb/s (+1.96%), CI95 [+0.0343,+0.1297], exact sign-flip p=0.0103, 9/12 favorable. Total busy CPU mean -0.1757 CE (-3.66%), CI95 [-0.2038,-0.1459], p=0.000488, 12/12 favorable. CIs are the committed paired-bootstrap intervals; individual paired differences remain visible. | Confirmatory co-primary throughput and total-CPU evidence in the uncapped saturated single-tunnel regime. Efficiency (+0.0506 Gb/s/CE, +5.83%, CI95 [+0.0427,+0.0582], p=0.000488, 12/12) remains a secondary derived table endpoint. No unfavorable point omitted. **Pass.** |
+| **V2-8 Matched-load confirmation** | `data/cloudlab/fixedload_cpu_20260718_024625.csv` (SHA-256 `8c7138d61fe90f27bdc33080f361530331f78635240863d3e0b6865eef7cde4c`), raw commit `63b125a5bda91e2f624a401e2553d6f0b2cb278c`; analysis `fixedload_cpu_20260718_024625.analysis.txt` (SHA-256 `2cc478af297a3d2db9e37c56c1420ab0b4a5a8ced715ec0f943c0c8b91104ced`), commit `f50dd088ef2494086a4170a384e8e997f438cb3f`. All 32 exact-load windows and all eight `steal4-off` CPU differences are plotted. | Loads span 3.8012--3.8027 Gb/s; maximum target deviation is 0.071%; the worst required within-block mismatch is now derived from the analyzer's five specified comparisons and asserted as 0.0316%. CPU mean -0.047 CE (-1.17%), CI95 [-0.245,+0.134] CE, exact p=0.6562, 3/8 favorable. All five unfavorable and three favorable differences are visible; CI and zero line are prominent. | Confirmatory primary CPU non-detection at the tested matched load. The interval spans benefit and cost; it is not equivalence or proof of absence. Counters are descriptive. **Pass.** |
+
+## Cross-figure checks
+
+- No unfavorable paired observation is hidden.
+- No source row is duplicated.
+- Superseded data are excluded explicitly.
+- Treatment labels and favorable signs agree with the prose.
+- Gate A intervals and p-values come from the committed analysis rather than
+  re-estimation by the plotting code.
+- Gate B exact loads, paired differences, interval, p-value, and paired-load
+  mismatch are parsed or derived from committed artifacts.
+- Bars in Figure 5 summarize descriptive cells only; they are not presented as
+  independent inferential estimates.
+- The five quantitative PDFs are vector output with embedded fonts. Together
+  with the three v2 conceptual figures, the article contains eight figures.
