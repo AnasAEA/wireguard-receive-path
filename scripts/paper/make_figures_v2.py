@@ -526,10 +526,128 @@ def figure_blocking() -> None:
     print(f"V2-6  {f.width:.0f}x{f.height:.0f}  -> v2_blocking.pdf")
 
 
+# ================================================================ V2-7
+def figure_gate_a() -> None:
+    """Saturated paired confirmation: both co-primary endpoints."""
+    csv_path = DATA / "confirm_20260716_090437.csv"
+    ana = DATA / "confirm_20260716_090437.analysis.txt"
+    table, blocks = paired_table(csv_path, 12)
+    gbps = deltas(table, blocks, "gbps")
+    cpu = deltas(table, blocks, "total_busy_ce")
+    gs = parse_analysis(ana, "gbps")
+    cs = parse_analysis(ana, "total_busy_ce")
+    close(st.mean(gbps), gs["mean"], 6e-5, "Gate A throughput mean")
+    close(st.mean(cpu), cs["mean"], 6e-5, "Gate A CPU mean")
+    close(gs["pct"], 1.96, 0.001, "Gate A throughput percent")
+    close(cs["pct"], -3.66, 0.001, "Gate A CPU percent")
+    close(gs["lo"], 0.0343, 1e-4, "Gate A throughput CI low")
+    close(gs["hi"], 0.1297, 1e-4, "Gate A throughput CI high")
+    close(cs["lo"], -0.2038, 1e-4, "Gate A CPU CI low")
+    close(cs["hi"], -0.1459, 1e-4, "Gate A CPU CI high")
+    require(sum(v > 0 for v in gbps) == 9, "Gate A throughput favourable count")
+    require(sum(v < 0 for v in cpu) == 12, "Gate A CPU favourable count")
+    require(gs["p_exact"] == "0.0103", f"Gate A throughput p {gs['p_exact']}")
+    require(cs["p_exact"] == "0.000488", f"Gate A CPU p {cs['p_exact']}")
+
+    f = Fig(OUT / "v2_gate_a.pdf", FULL, 248, "Saturated paired confirmation")
+    yl_a = ["-.05", "0", ".05", ".10", ".15", ".20", ".25"]
+    yl_b = ["-.30", "-.25", "-.20", "-.15", "-.10", "-.05", "0"]
+    pa, pb = panel_boxes(2, [yl_a, yl_b], 82, 202)
+
+    n1 = paired_panel(
+        f, Axes(f, pa, (0.4, 12.6), (-0.075, 0.26)), gbps, gs, "up",
+        list(zip([-0.05, 0, 0.05, 0.10, 0.15, 0.20, 0.25], yl_a)),
+        "throughput difference (Gb/s)", "paired block")
+    endpoint_caption(f, pa, "a", "Throughput (co-primary)")
+    n2 = paired_panel(
+        f, Axes(f, pb, (0.4, 12.6), (-0.30, 0.035)), cpu, cs, "down",
+        list(zip([-0.30, -0.25, -0.20, -0.15, -0.10, -0.05, 0], yl_b)),
+        "total busy CPU difference (CE)", "paired block")
+    endpoint_caption(f, pb, "b", "Total busy CPU (co-primary)")
+    require((n1, n2) == (9, 12), "Gate A favourable counts on the plot")
+
+    legend_row(f, 2, 230, [
+        ("favourable block", STEAL, "circle", True),
+        ("unfavourable block", STEAL, "circle", False),
+        ("line = mean, band = paired-bootstrap CI95", WHITE, "circle", False)])
+    f.note(2, 44, ["Each point is one within-block steal4-minus-off "
+                   "difference across the 12 randomized blocks of the uncapped "
+                   "single-tunnel campaign."])
+    f.save()
+    print(f"V2-7  {f.width:.0f}x{f.height:.0f}  -> v2_gate_a.pdf")
+
+
+# ================================================================ V2-8
+def figure_gate_b() -> None:
+    """Matched-load confirmation: the load really was matched, and the CPU
+    contrast is a non-detection with a wide interval."""
+    csv_path = DATA / "fixedload_cpu_20260718_024625.csv"
+    ana = DATA / "fixedload_cpu_20260718_024625.analysis.txt"
+    table, blocks = paired_table(csv_path, 8)
+    cpu = deltas(table, blocks, "total_busy_ce")
+    cs = parse_analysis(ana, "total_busy_ce")
+    close(st.mean(cpu), cs["mean"], 6e-5, "Gate B CPU mean")
+    close(cs["pct"], -1.17, 0.001, "Gate B CPU percent")
+    close(cs["lo"], -0.2450, 1e-4, "Gate B CI low")
+    close(cs["hi"], 0.1341, 1e-4, "Gate B CI high")
+    require(sum(v < 0 for v in cpu) == 3, "Gate B favourable blocks")
+    require(cs["p_exact"] == "0.6562", f"Gate B p {cs['p_exact']}")
+    loads = {c: [float(table[(b, c)]["load_window_gbps"]) for b in blocks]
+             for c in ("off", "both", "steal4", "bsteal4")}
+    allloads = [v for vs in loads.values() for v in vs]
+    require(len(allloads) == 32, "Gate B delivered-load count")
+    close(min(allloads), 3.8012, 1e-5, "Gate B minimum load")
+    close(max(allloads), 3.8027, 1e-5, "Gate B maximum load")
+    dev = max(abs(v - 3.8) for v in allloads) / 3.8 * 100
+    close(dev, 0.071, 0.001, "Gate B maximum target deviation")
+
+    f = Fig(OUT / "v2_gate_b.pdf", FULL, 252, "Matched-load CPU confirmation")
+    yl_a = ["3.8010", "3.8015", "3.8020", "3.8025", "3.8030"]
+    yl_b = ["-.6", "-.4", "-.2", "0", ".2", ".4"]
+    pa, pb = panel_boxes(2, [yl_a, yl_b], 82, 202)
+
+    # ---- (a) delivered load ----
+    endpoint_caption(f, pa, "a", "Delivered load, all 32 windows")
+    ax = Axes(f, pa, (-0.5, 3.5), (3.8010, 3.8030))
+    yv = [3.8010, 3.8015, 3.8020, 3.8025, 3.8030]
+    ax.set_tick_labels(list(zip(yv, yl_a)))
+    ax.draw([(i, c) for i, c in enumerate(loads)], list(zip(yv, yl_a)),
+            "condition", "delivered load (Gb/s)")
+    for i, cond in enumerate(loads):
+        v = loads[cond]
+        for k, dx in enumerate(dodge(v, 0.34, 2e-5)):
+            f.marker(ax.sx(i + dx), ax.sy(v[k]), COLOR[cond], SHAPE[cond],
+                     2.5, fill=False, width=0.85)
+
+    # ---- (b) paired CPU contrast ----
+    n = paired_panel(
+        f, Axes(f, pb, (0.4, 8.6), (-0.64, 0.38)), cpu, cs, "down",
+        list(zip([-0.6, -0.4, -0.2, 0, 0.2, 0.4], yl_b)),
+        "total busy CPU difference (CE)", "paired block")
+    endpoint_caption(f, pb, "b", "Paired steal4 - off total CPU (primary)")
+    require(n == 3, "Gate B favourable count on the plot")
+
+    legend_row(f, 2, 230, [
+        ("off", STOCK, SHAPE["off"], False),
+        ("both", WAKE, SHAPE["both"], False),
+        ("steal4", STEAL, SHAPE["steal4"], False),
+        ("bsteal4", COLOR["bsteal4"], SHAPE["bsteal4"], False)])
+    f.note(2, 46, [
+        "(a) target 3.8000 Gb/s; worst deviation 0.071%, worst within-block "
+        "paired mismatch 0.0316%.",
+        "(b) the CI95 spans a moderate saving and a small cost, so this is a "
+        "non-detection at the tested matched load, not equivalence and not "
+        "evidence of no effect."])
+    f.save()
+    print(f"V2-8  {f.width:.0f}x{f.height:.0f}  -> v2_gate_b.pdf")
+
+
 FIGURES = {
     "steering": figure_steering,
     "wake-cost": figure_wake_cost,
     "blocking": figure_blocking,
+    "gate-a": figure_gate_a,
+    "gate-b": figure_gate_b,
 }
 
 
