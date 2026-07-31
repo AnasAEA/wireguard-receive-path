@@ -40,15 +40,15 @@ and only the first has been solved here.
 We next test the explanation the symptom offers. A premature poll is a poll
 scheduled before the ordered head can advance. A packet that is not the head
 completes, its completion wakes the receive path, and the invocation that
-follows meets the same unfinished head and delivers nothing. If those
+follows meets the same incomplete head and delivers nothing. If those
 invocations were where the CPU went, suppressing them would recover it.
 
 Two composable mechanisms suppress them, and
 Section~\ref{sec:design-wakes} gives their protocols. Consumer-side suppression
-(\texttt{wg\_supp}) drops a reschedule that would only re-observe the unfinished
+(\texttt{wg\_supp}) drops a reschedule that would only re-observe the incomplete
 head, and producer-side head gating (\texttt{wg\_headwake}) wakes the receive
 path when the packet it is waiting for becomes ready. Both act on scheduling.
-Neither changes the state of the unfinished head, so neither can shorten an
+Neither changes the state of the incomplete head, so neither can shorten an
 episode whose missing prerequisite is the decryption itself.
 
 Poll composition shows that they act as designed. In a peer sweep at 8, 16, 32,
@@ -80,11 +80,12 @@ to remove.
 
 A BPF kretprobe summed the duration of receive-poll invocations that returned
 zero over 30-s windows. One measured empty poll occupied approximately
-1.14--1.36~us, and the plotted load-comparable subset follows the committed
-per-cell selection rule (Figure~\ref{fig:wake-cost}b,c). Probe overhead is
+1.14--1.36~µs, and the panels plot only windows carrying comparable load,
+following a rule we fixed in advance (Figure~\ref{fig:wake-cost}b,c). Probe
+overhead is
 included in every one of those measurements, so each is an upper bound on the
 uninstrumented function. In aggregate, the stock population at native decrypt
-cost came to 0.0219~CE over the window, and a comparable window at 10~us of
+cost came to 0.0219~CE over the window, and a comparable window at 10~µs of
 injected delay came to 0.0231~CE. The complete measured population of empty
 polls thus occupied about 2\% of one CPU core.
 
@@ -101,11 +102,11 @@ If the cost is not in how often the receive path runs early, the remaining
 candidate is how long it spends unable to advance. An in-module classifier
 separates two cases that look alike from outside: an episode that opens on an
 empty queue, and an episode that opens on an ordered head that is present but
-still unfinished. Only the second class is reported here.
+still incomplete. Only the second class is reported here.
 
 In the rerun in which every delay setting received three separate 30-s
 repetitions, the classifier recorded approximately 150,000 to 298,000
-unfinished-head episodes per window, with repetition means from 35 to 94~us
+incomplete-head episodes per window, with repetition means from 35 to 94~µs
 (Figure~\ref{fig:blocking}). At most about 1\% of episodes exceeded 1~ms. These
 intervals are tens of times longer than the execution of one empty poll, which
 is the comparison that matters: the expensive quantity is the waiting, not the
@@ -127,7 +128,7 @@ scheduling, and cryptographic time.
 
 The two measurements point the same way. Suppressing premature scheduling
 removed real events, and direct accounting showed that those events were not the
-dominant measured cost. The interval behind an unfinished head is tens of times
+dominant measured cost. The interval behind an incomplete head is tens of times
 longer, and during it a context that is capable of useful work has none it is
 allowed to do.
 

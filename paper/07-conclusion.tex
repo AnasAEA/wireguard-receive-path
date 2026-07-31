@@ -4,7 +4,7 @@
 Parallel decryption and ordered delivery each behave correctly and can still
 combine into a receive-path stall. On the tested single tunnel, a packet that
 arrives later can finish decrypting first, and delivery then sits at an
-unfinished head with nothing it may release.
+incomplete head with nothing it may release.
 
 Our first explanation was the visible symptom. Two wake-side mechanisms removed
 many of the polls that ran before the head could advance, but direct accounting
@@ -13,7 +13,7 @@ tested receiver, far too little to explain the limit we were chasing. The
 mechanisms did what they were built to do; they were aimed at the wrong cost.
 
 Bounded work stealing acts on the longer interval instead. When ordered delivery
-reaches an unfinished head, the receive context consumes a bounded number of
+reaches an incomplete head, the receive context consumes a bounded number of
 jobs from the shared decrypt ring and decrypts them itself, while normal workers
 continue and packets still complete through WireGuard's existing ordered path.
 

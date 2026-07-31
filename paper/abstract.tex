@@ -6,7 +6,7 @@ scheduled before the head can advance; two wake-side mechanisms cut their share
 from about 27\% to 13--15\%. Direct accounting then showed that the whole
 measured population used only about 2\% of one CPU core over the measurement
 window. That negative result redirected the work to the much longer interval
-behind an unfinished head. Bounded work stealing lets the blocked receive
+behind an incomplete head. Bounded work stealing lets the blocked receive
 context consume a bounded number of shared decrypt-ring jobs and decrypt them
 itself; normal workers continue, and packets still complete through WireGuard's
 ordered path. In a randomized paired confirmation at saturation, throughput rose

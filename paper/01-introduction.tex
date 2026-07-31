@@ -15,7 +15,7 @@ unclaimed.
 
 The smallest case makes the conflict concrete. Suppose \texttt{P1} arrives
 before \texttt{P2}, and \texttt{P2} finishes decrypting first. The receive path
-reaches \texttt{P1} while it is still unfinished, and the evaluated
+reaches \texttt{P1} while it is still incomplete, and the evaluated
 implementation will not release \texttt{P2} ahead of it
 (Section~\ref{sec:background-inversion}). We call this mismatch between
 completion order and delivery order an \emph{execution-order inversion}. Holding
@@ -38,13 +38,13 @@ consumer.
 Our first hypothesis was that premature receive polls accounted for the missing
 performance. A \emph{premature poll} is a poll scheduled before the ordered head
 can advance: a packet that is not the head completes, the completion wakes the
-receive path, and the invocation that follows meets the same unfinished head and
+receive path, and the invocation that follows meets the same incomplete head and
 delivers nothing. That symptom is easy to observe and easy to attack, and it was
 the first thing we attacked.
 
 Two kernel mechanisms implement the attack. Consumer-side suppression
 (\texttt{wg\_supp}) prevents a reschedule that would only re-observe the
-unfinished head, and producer-side head gating (\texttt{wg\_headwake}) wakes the
+incomplete head, and producer-side head gating (\texttt{wg\_headwake}) wakes the
 receive path when the packet it waits for becomes ready
 (Section~\ref{sec:design-wakes}). Both change when the receive path runs;
 neither performs pending decryption.
@@ -58,7 +58,7 @@ one CPU core over the measurement window. Premature polls were numerous, but
 cheap.
 
 That measurement changed the direction of the work. Intervals in which delivery
-sits behind an unfinished head last tens of microseconds, tens of times the cost
+sits behind an incomplete head last tens of microseconds, tens of times the cost
 of one poll that delivers nothing. Our instrumentation does not isolate worker
 scheduling as the sole cause of those intervals; what it establishes is a much
 longer window during which decrypt work may still be waiting for service. The
@@ -66,7 +66,7 @@ question moved from when the delivery context runs to what it may usefully do
 while it cannot deliver.
 
 \texttt{wg\_steal} answers that question. When ordered delivery reaches an
-unfinished head, the current receive context consumes a bounded number of jobs
+incomplete head, the current receive context consumes a bounded number of jobs
 from the device-wide decrypt ring and decrypts them synchronously instead of
 completing the poll with nothing done (Section~\ref{sec:design-stealing}).
 Normal decrypt workers keep running, each stolen job finishes through
