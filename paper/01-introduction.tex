@@ -77,9 +77,8 @@ adjustment: it changes which execution context may service shared decrypt work.
 We evaluate a budget of four successful consumes per stealing pass in two
 randomized paired campaigns on 10-GbE CloudLab servers. In the uncapped
 saturated single-tunnel regime, mean throughput rose from 4.17~Gb/s to
-4.25~Gb/s. Stealing increased throughput by 1.96\% and reduced total busy CPU by
-3.66\% at the same time, the two outcomes we declared as the result before the
-runs: the receiver carried more traffic while consuming less aggregate CPU
+4.25~Gb/s, an increase of 1.96\% alongside a 3.66\% reduction in total busy
+CPU, the two outcomes we declared before the runs
 (Section~\ref{sec:evaluation-saturated}). The second campaign holds delivered
 load fixed near 3.8~Gb/s. There the mechanism remained strongly active, yet no
 favorable CPU effect was detected
@@ -92,25 +91,24 @@ This paper makes five contributions.
   \item \textbf{Mechanism-level diagnosis.} We uncover how parallel decryption
     and per-peer ordered delivery can leave the tested single-tunnel receive
     path unable to advance while decrypt work remains available in a shared
-    ring, and we show that this state is a correct outcome of the design rather
-    than a bug to be fixed.
+    ring. Holding the ready follower is correct behavior; it is the progress
+    lost while the head is incomplete that leaves room for a better mechanism.
   \item \textbf{Measurement that rules out the first explanation.} We implement
     two wake-side mechanisms, show that they remove the polls they target, and
-    then show by direct CPU accounting that those polls are far too cheap to
-    explain the limit we measured. Frequency was not cost, and the negative
-    result is what redirected the work.
+    then show by direct CPU accounting that the whole measured population of
+    such polls is far too cheap to explain the receive-path limit we measured on
+    this receiver. Frequency was not cost, and that negative result is what
+    redirected the work.
   \item \textbf{New receive-path mechanism.} We design and integrate bounded
-    work stealing into WireGuard's receive path, letting the blocked
-    ordered-delivery context service shared decrypt work without bypassing the
-    existing ordered completion path, so a stalled consumer becomes a bounded
-    producer of progress.
+    work stealing into WireGuard's receive path, so that the blocked
+    ordered-delivery context can perform a bounded amount of shared decrypt
+    work without bypassing the existing ordered completion path.
   \item \textbf{Saturated experimental result.} In a randomized paired
-    confirmation, the mechanism increases throughput by 1.96\% and reduces total
-    busy CPU by 3.66\% at once, which shows that the intervention buys capacity
-    without paying for it in aggregate CPU.
+    confirmation, the mechanism raises throughput by 1.96\% while reducing total
+    busy CPU by 3.66\%. Both outcomes were declared before the runs.
   \item \textbf{Operating-boundary evidence.} A matched-load confirmation shows
     strong internal mechanism activation with no detected favorable CPU effect,
-    separating what a mechanism does from what it is worth and bounding the
-    payoff we claim.
+    separating internal mechanism activity from a measured system-level benefit
+    and bounding what we claim.
 \end{itemize}
 \par\endgroup

@@ -6,6 +6,11 @@
 \subsection{Experimental Setup and Methodology}
 \label{sec:evaluation-methodology}
 
+The design leaves two questions open: whether bounded stealing changes anything
+the receiver can measure, and whether the answer depends on how hard the
+receive path is already working. Two randomized paired campaigns take them in
+turn, on the platform and under the analysis described here.
+
 \paragraph{Testbed and workloads.}
 We use two bare-metal CloudLab c220g2 nodes, one as the traffic generator and
 one as the instrumented receiver. Each node has Intel Xeon E5-2660 v3
@@ -100,8 +105,7 @@ the same CloudLab instantiation after a controlled reset, and all workload,
 configuration, source-version, completeness, and kernel-warning checks passed.
 
 Mean saturated \texttt{iperf3} goodput was 4.1650~Gb/s under \texttt{off} and
-4.2469~Gb/s under \texttt{steal4}. In rounded terms, the receiver delivered
-4.17~Gb/s off and 4.25~Gb/s with \texttt{steal4}. The paired increase was
+4.2469~Gb/s under \texttt{steal4}. The paired increase was
 +0.0818~Gb/s, or +1.96\%, with CI95
 $[+0.0343,+0.1297]$~Gb/s and exact $p=0.0103$. Nine of 12 blocks were
 favorable.

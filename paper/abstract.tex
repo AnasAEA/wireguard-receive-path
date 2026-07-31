@@ -5,12 +5,12 @@ split the tested tunnel's fixed outer flow. We first blamed premature polls,
 scheduled before the head can advance; two wake-side mechanisms cut their share
 from about 27\% to 13--15\%. Direct accounting then showed that the whole
 measured population used only about 2\% of one CPU core over the measurement
-window. That negative result redirected the work to the much longer interval
+window. That negative result redirected the work to the longer interval
 behind an incomplete head. Bounded work stealing lets the blocked receive
 context consume a bounded number of shared decrypt-ring jobs and decrypt them
 itself; normal workers continue, and packets still complete through WireGuard's
 ordered path. In a randomized paired confirmation at saturation, throughput rose
 1.96\% while total busy CPU fell 3.66\%. At a matched load near 3.8~Gb/s the
-mechanism stayed active, but no favorable CPU effect was detected. The payoff
-appears where the pinned receive path has least room left, a reading the two
-campaigns cannot test.
+mechanism stayed active, but no favorable CPU effect was detected. Stealing
+appears to help most when the pinned receive path has little processing
+headroom, but the two campaigns cannot establish that link.

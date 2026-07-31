@@ -81,6 +81,6 @@ while \texttt{P1} remains incomplete.
 This behavior is a correctness property of the evaluated WireGuard receive
 implementation, not a general UDP ordering guarantee. Holding \texttt{P2} is
 correct. The inefficiency is that ordered delivery cannot advance while decrypt
-work may still be available elsewhere in the device-wide ring. We call this
-mismatch between parallel completion and ordered release an
-\emph{execution-order inversion}.
+work may still be available elsewhere in the device-wide ring. That gap between
+parallel completion and ordered release is the execution-order inversion this
+paper is about.
