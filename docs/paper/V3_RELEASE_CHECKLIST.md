@@ -1,7 +1,10 @@
 # V3 Release Checklist
 
-Pass/fail record for the v3 release candidate on `paper/v3-integration`.
-Evidence for every line is in `V3_INTEGRATION_AUDIT.md`.
+Pass/fail record for the v3 release candidate, originally recorded on
+`paper/v3-integration` and revalidated on `paper/v3-final-corrections` after the
+correction pass. Evidence for every line is in `V3_INTEGRATION_AUDIT.md`;
+evidence for lines marked **[corrected]** is in
+`V3_FINAL_CORRECTION_AUDIT.md`.
 
 Build: Tectonic (XeTeX 0.999994), `make -C paper distclean && make -C paper`,
 exit 0, 13 pages, 612 × 792 pt.
@@ -30,7 +33,7 @@ exit 0, 13 pages, 612 × 792 pt.
 | 11 | Author, affiliation, city, country, email unchanged | **PASS** |
 | 12 | Supervision names and second affiliation unchanged | **PASS** |
 | 13 | CCS concepts, keywords, venue and DOI/ISBN metadata unchanged | **PASS** |
-| 14 | Abstract within 175–190 words | **PASS** — 189 rendered |
+| 14 | Abstract within 175–190 words | **PASS [corrected]** — 187 rendered after the ending and empty-poll rewrites |
 | 15 | Abstract contains no unexplained acronym | **PASS** — no `CE`, `NAPI`, `softirq`, `Gate` |
 | 16 | Abstract implies no threshold, causal saturation, or interaction | **PASS** |
 
@@ -54,6 +57,7 @@ exit 0, 13 pages, 612 × 792 pt.
 | 25 | Intended widths kept; no asset downscaled | **PASS** — seven `figure*` at `\textwidth`, blocking at `\columnwidth`, all scale 1.000 |
 | 26 | No width changed from the Figure Agent's intent | **PASS** — none required |
 | 27 | Every figure introduced before it appears | **PASS** — four missing body references added |
+| 27a | Every **table** introduced before it appears | **PASS [corrected]** — Table 1 and Table 3 gained body references; Table 1 ref p7/appears p7, Table 3 ref p10/appears p11 |
 | 28 | Caption word counts inside per-figure bands | **PASS** — 55 / 51 / 84 / 71 / 80 / 61 / 68 / 77 |
 | 29 | Caption total 450–550 words | **PASS** — 547 |
 | 30 | No caption repeats a complete body paragraph | **PASS** |
@@ -75,7 +79,7 @@ exit 0, 13 pages, 612 × 792 pt.
 
 | # | Check | Result |
 |---|---|---|
-| 39 | Steering: 4.08–4.13 Gb/s, 8.99 Gb/s, 97.6% | **PASS** |
+| 39 | Steering: 4.08–4.13 Gb/s, 8.99 Gb/s, 97.6% | **PASS [corrected]** — values unchanged; prose now says "more than doubles", matching the measured 2.18–2.20× |
 | 40 | Wake: about 27%, 13–15%, 56/63/66/78/89% | **PASS** |
 | 41 | Empty poll: 1.14–1.36 µs, 0.0219 CE, 0.0231 CE, about 2% of one core | **PASS** |
 | 42 | Incomplete-head: 150,000–298,000, 35–94 µs, ≤ about 1% above 1 ms | **PASS** |
@@ -118,6 +122,9 @@ exit 0, 13 pages, 612 × 792 pt.
 | 69 | Efficiency secondary and derived | **PASS** |
 | 70 | Matched-load total busy CPU the single primary | **PASS** |
 | 71 | Matched-load result a non-detection, never equivalence | **PASS** |
+| 71a | Matched-load interval stated to contain the saturated CPU estimate | **PASS [corrected]** — §5.5; stated as a fact about the intervals, never as proof of equal effects |
+| 71b | Campaigns stated not to establish that the treatment effects differ | **PASS [corrected]** — §5.5, contribution 5, abstract, §7 |
+| 71c | No claim of statistical indistinguishability anywhere | **PASS [corrected]** — phrase absent; no between-campaign, interaction, or equivalence test was run |
 | 72 | Mechanism counters descriptive, never endpoints | **PASS** |
 | 73 | No packet or application latency claim | **PASS** |
 | 74 | No production-safety claim; research prototype stated | **PASS** |
@@ -154,7 +161,7 @@ exit 0, 13 pages, 612 × 792 pt.
 | 95 | No duplicate label | **PASS** — 0 |
 | 96 | No missing figure or table | **PASS** — 0 |
 | 97 | Page count 13–15 | **PASS** — 13 |
-| 98 | No significant overflow | **PASS** — 3 unique overfull hboxes, worst 3.24 pt; the two over 1 pt are in the protected CCS block |
+| 98 | No significant overflow | **PASS [corrected]** — now 2 unique overfull hboxes, worst 3.24 pt (protected CCS block), and 0 overfull vboxes; a 9.39 pt box introduced mid-pass was diagnosed and cleared by wording, with no `\sloppy`, stretch, margin, or font change |
 | 99 | No `\sloppy`, global emergency stretch, font, margin, or title-size hack | **PASS** — only the paper's own per-section group, now uniform across all seven files |
 | 100 | All fonts embedded | **PASS** — 27 of 27 embedded and subset |
 | 101 | Figures vector, zero raster objects | **PASS** |
@@ -172,9 +179,9 @@ exit 0, 13 pages, 612 × 792 pt.
 | 108 | Abstract ending rewritten in plain technical English | **PASS** |
 | 109 | Introduction and Evaluation number hierarchy resolved | **PASS** |
 | 110 | Terminology consistent throughout | **PASS** — microsecond notation and head naming unified |
-| 111 | Caveat templates reduced without removing any caveat | **PASS** — one recorded deviation at three rather than one |
+| 111 | Caveat templates reduced without removing any caveat | **PASS [corrected]** — the recorded count of three was wrong; the true count is five body locations. Two were shortened (−16 words), none deleted, each protecting a distinct local interpretation |
 | 112 | Section transitions natural; no section-announcing filler | **PASS** |
-| 113 | Sentences over 30 words at 8%, none a clause chain | **PASS** |
+| 113 | Sentences over 30 words at 8%, none a clause chain | **PASS [corrected]** — four reviewer splits applied; >30-word sentences 23 → 20 (3.96 → 3.39 per 1,000 body words), longest 42 w → 39 w |
 | 114 | No consecutive paragraphs opening with "We" | **PASS** |
 | 115 | Human-reader test: all 18 answers immediately clear from one location | **PASS** |
 
@@ -190,8 +197,31 @@ exit 0, 13 pages, 612 × 792 pt.
 
 ---
 
-**Result: 120 of 120 PASS.** Three items carry a recorded, non-blocking
-deviation and are explained in `V3_INTEGRATION_AUDIT.md` §20: the float-file
-versus rendered figure numbering, the matched-load figure's two-page separation
-from its first reference, and the counter-descriptiveness statement appearing
-three times rather than once.
+## Independent review and correction
+
+| # | Check | Result |
+|---|---|---|
+| 121 | Independent final review performed and merged | **PASS** — `V3_INDEPENDENT_FINAL_REVIEW.md`, 0 BLOCKER / 1 MAJOR / 12 MINOR / 7 COSMETIC |
+| 122 | The MAJOR cross-campaign issue resolved | **PASS [corrected]** — §5.5 now states the interval containment, the absence of a direct comparison, and that neither a difference nor equivalence is established |
+| 123 | Review wording adjudicated, not copied | **PASS [corrected]** — "statistically indistinguishable" rejected; CI containment does not test a difference. See `V3_FINAL_CORRECTION_AUDIT.md` §3 |
+| 124 | Abstract attributes the 27%→13–15% measurement to the zero-delivery population | **PASS [corrected]** |
+| 125 | Contribution 5 confident, not a failure, no distinct-effect-region implication | **PASS [corrected]** |
+| 126 | Conclusion gains one sentence, no intervals repeated, no audit register | **PASS [corrected]** |
+| 127 | No number changed by the correction pass | **PASS [corrected]** — 59/59 tracked tokens present, 0 missing |
+| 128 | Float placement and the Figure 7 → Table 3 → Figure 8 hierarchy unchanged | **PASS [corrected]** |
+| 129 | Page folios classified | **PASS [corrected]** — intentional `acmart` sigconf class default (`printfolios=false` for non-manuscript, non-journal); not a defect, left unchanged |
+| 130 | No new page-flow regression | **PASS [corrected]** — a page-turn split of `2.32 million` introduced mid-pass was found and fixed with a non-breaking space |
+
+---
+
+**Result: 130 of 130 PASS.** Four items carry a recorded, non-blocking
+deviation. Three are unchanged from integration and are explained in
+`V3_INTEGRATION_AUDIT.md` §20: the float-file versus rendered figure numbering,
+and the matched-load figure's two-page separation from its first reference. The
+third of those — the counter-descriptiveness repetition — is now corrected in
+this checklist from three occurrences to five and explained in
+`V3_FINAL_CORRECTION_AUDIT.md` §12. The fourth is the set of deferred figure
+cosmetics (`V3_FINAL_CORRECTION_AUDIT.md` §18), each of which would require
+regenerating an audited figure asset.
+
+None of the four is a blocker.
