@@ -11,6 +11,6 @@ context consume a bounded number of shared decrypt-ring jobs and decrypt them
 itself; normal workers continue, and packets still complete through WireGuard's
 ordered path. In a randomized paired confirmation at saturation, throughput rose
 1.96\% while total busy CPU fell 3.66\%. At a matched load near 3.8~Gb/s the
-mechanism stayed active, but no favorable CPU effect was detected. Stealing
-appears to help most when the pinned receive path has little processing
-headroom, but the two campaigns cannot establish that link.
+mechanism stayed active, but no favorable CPU effect was detected. Whether the
+treatment effect changes with operating point is a question these experiments
+leave open.

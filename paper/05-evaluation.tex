@@ -176,9 +176,14 @@ ratio use receive bytes from \texttt{wg0}; it does not compare that byte rate
 with the saturated campaign's primary \texttt{iperf3} goodput endpoint.
 
 Together, the results are consistent with the mechanism becoming valuable
-when the pinned receive context has little processing headroom. The two
-campaigns were not designed as a formal interaction test, so they cannot prove
-that saturation caused the different estimates.
+when the pinned receive context has little processing headroom. That reading
+needs care. The matched-load interval also contains the saturated campaign's
+CPU estimate, and the two campaigns were not designed as a direct comparison of
+treatment effects. They therefore do not establish that the CPU effect differs
+between the two operating points, and they do not establish that it is the
+same. Neither campaign is a formal interaction test, so saturation is not shown
+to be the cause of the different estimates. Reduced headroom remains a
+hypothesis these results motivate rather than one they test.
 
 \subsection{Scope and Remaining Validation}
 \label{sec:evaluation-scope}
