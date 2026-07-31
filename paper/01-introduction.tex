@@ -27,7 +27,7 @@ only part of the way. A NIC hashes each packet's flow identifier to a receive
 queue, so distinct flows can be served by distinct
 cores~\cite{linux-napi,salim2001beyond}. For WireGuard that hash sees the
 tunnel's outer UDP flow. On our testbed the default address-only hash sent eight
-tunnels between the same two hosts to a single queue; adding the UDP ports to
+tunnels between the same two hosts to a single queue. Adding the UDP ports to
 the hash gave them distinct hash inputs and raised aggregate throughput from
 about 4.1 to 9.0~Gb/s. Steering solves a placement problem for several tunnels.
 It cannot subdivide the tunnel we test, whose outer five-tuple is fixed, so
@@ -36,9 +36,9 @@ consumer.
 
 Our first hypothesis was that premature receive polls accounted for the missing
 performance. A \emph{premature poll} is a poll scheduled before the ordered head
-can advance: a packet that is not the head completes, the completion wakes the
-receive path, and the invocation that follows meets the same incomplete head and
-delivers nothing. That symptom is easy to observe and easy to attack, and it was
+can advance. A packet that is not the head completes and wakes the receive path;
+the invocation that follows meets the same incomplete head and delivers
+nothing. That symptom is easy to observe and easy to attack, and it was
 the first thing we attacked.
 
 Two kernel mechanisms implement the attack. Consumer-side suppression
@@ -93,10 +93,10 @@ This paper makes five contributions.
     ring. The ordering rule is not at fault; the opportunity is the progress
     lost while the head is incomplete.
   \item \textbf{Measurement that rules out the first explanation.} We implement
-    two wake-side mechanisms, show that they remove the polls they target, and
-    then show by direct CPU accounting that the whole measured population of
-    such polls is far too cheap to explain the receive-path limit we measured on
-    this receiver. Frequency was not cost, and that negative result is what
+    two wake-side mechanisms and show that they remove the polls they target.
+    Direct CPU accounting then shows that the whole measured population of those
+    polls is far too cheap to explain the receive-path limit we measured on this
+    receiver. Frequency was not cost, and that negative result is what
     redirected the work.
   \item \textbf{New receive-path mechanism.} We design and integrate bounded
     work stealing into WireGuard's receive path, so that the blocked
