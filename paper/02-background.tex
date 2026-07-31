@@ -1,133 +1,84 @@
-\section{Background and Motivation}
+\section{WireGuard Receive Architecture}
 \label{sec:background}
 
-We first describe the receive path and the two orderings that meet there. We
-then explain why their interaction matters in the tested single-tunnel setting
-and define the CPU measure used in the evaluation.
-
-\subsection{WireGuard Receive Processing}
+\subsection{Two Receive Contexts}
 \label{sec:background-contexts}
 
-A modern NIC exposes several hardware receive queues. It hashes each incoming
-packet's flow identifier and steers the packet to a queue, so that different
-flows can be served by different CPUs~\cite{linux-napi,salim2001beyond}. Linux
-drains receive events with NAPI: after an interrupt schedules a NAPI instance,
-the driver normally keeps further interrupts for that instance masked while its
-poll method processes a batch. NAPI processing usually runs in software
-interrupt context and the poll method cannot sleep; if work remains after its
-budget is exhausted, the instance is polled again.
+The receive path in this paper contains two different NAPI contexts. Linux
+processes received packets in batches through NAPI, a polling mechanism used by
+network drivers after an interrupt. A network card first places incoming
+packets into hardware receive (RX) queues. The NIC driver then uses one of its
+NAPI instances to drain a queue and pass a batch of packets into the network
+stack~\cite{linux-napi,salim2001beyond}. NAPI normally runs in Linux's
+non-sleeping software-interrupt context, called \emph{softirq context}.
 
-WireGuard inserts decryption between the NIC and the network stack and uses two
-structures for different purposes (Figure~\ref{fig:architecture}). On arrival,
-a data packet enters a \emph{per-peer ordered queue} in arrival order and is
-marked \textsc{uncrypted}. The same packet is also published to a
-\emph{device-wide decrypt ring} shared by the WireGuard
-device~\cite{wireguard-linux}. Per-CPU \emph{decrypt workers} consume that ring
-in parallel, authenticate and decrypt packets with
-ChaCha20-Poly1305~\cite{rfc8439}, and mark each one \textsc{crypted}, or
-\textsc{dead} on failure. The ring supplies decrypt jobs; the per-peer queue
-records the order in which packets may leave. Section~\ref{sec:design-detection}
-gives the scheduling and ownership details needed by our mechanism.
+WireGuard adds a second context later in the path. After an encrypted UDP
+packet has entered WireGuard, a separate per-peer NAPI object advances that
+peer's ordered receive queue and releases finished packets above
+WireGuard~\cite{wireguard-linux}. This is not the NIC driver's NAPI instance.
+The driver-side poll handles packets from a hardware RX queue; WireGuard's
+per-peer poll handles ordered delivery after decryption.
+
+Receive steering chooses the hardware RX queue, and therefore the driver-side
+NAPI context, for a flow. It usually hashes fields from the packet's outer
+header. An \emph{outer five-tuple} is the source and destination IP addresses,
+source and destination UDP ports, and transport protocol of the encrypted
+WireGuard flow, rather than the inner traffic carried by the tunnel. Steering
+can place distinct outer flows on different queues. Execution-order inversion,
+ordered-head blocking, and \texttt{wg\_steal}, however, concern WireGuard's
+later per-peer ordered-delivery NAPI context.
 
 \input{floats/fig01-architecture}
 
-\subsection{Parallel Decryption and Ordered Delivery}
+\subsection{Shared Decryption and Ordered Delivery}
 \label{sec:background-queues}
 
-Two orderings coexist on this path. \emph{Arrival order} is fixed when a packet
-enters the per-peer queue and does not change. \emph{Completion order} is the
-order in which decrypt operations finish, and it is not fixed by arrival.
-Because per-CPU workers consume a shared ring, consecutive packets of one
-tunnel may be processed concurrently and can complete in either order.
+Four structures and mechanisms cooperate after a packet arrives. The
+\emph{hardware RX queue} is the NIC queue selected by receive steering. The
+\emph{device-wide decrypt ring} holds pending WireGuard decrypt jobs for the
+whole interface, including jobs from different peers. The
+\emph{cryptographic workqueue} supplies per-CPU work items, whose workers
+authenticate and decrypt packets concurrently. Finally, each peer has a
+\emph{per-peer ordered queue}. This queue records the order in which that
+peer's packets may leave WireGuard.
 
-Delivery, however, remains ordered. The per-peer queue has exactly one
-consumer, the tunnel's RX/NAPI poll. The poll examines the \emph{ordered head},
-the next packet the queue may release. A \textsc{crypted} head proceeds to the
-network stack, a \textsc{dead} head is drained, and an \textsc{uncrypted} head
-stops the poll. A completed follower cannot pass an incomplete head because
-doing so would violate the delivery order maintained by this WireGuard receive
-path.
+One arriving packet is represented in both WireGuard structures. WireGuard
+appends it to the peer's ordered queue in arrival order, initially in the
+\textsc{uncrypted} state, and also publishes it as work in the shared decrypt
+ring~\cite{wireguard-linux}. Workers consume the next available entry from that
+ring in parallel. Scheduling a work item on a CPU does not reserve a particular
+packet for that worker; when the worker runs, it consumes whichever shared-ring
+entry is next. Decryption can therefore finish in a different order from
+arrival.
+
+The per-peer ordered-delivery NAPI has one consumer and advances only from the
+\emph{ordered head}, the front packet that the queue may release next. A
+\textsc{crypted} head is ready for normal processing, while a \textsc{dead}
+head is drained after a failed completion. An \textsc{uncrypted} head is still
+incomplete, so the consumer stops. The device ring supplies parallel work; the
+per-peer queue preserves release order.
 
 \subsection{Execution-Order Inversion}
 \label{sec:background-inversion}
 
-When completion order diverges from arrival order, a poll can run yet be unable
-to make delivery progress. Figure~\ref{fig:inversion} traces the smallest
-case. In the example, \texttt{P1} arrives first and becomes the ordered head.
-\texttt{P2} arrives next but completes decryption first. The poll cannot release
-\texttt{P2}; it reaches the still-\textsc{uncrypted} \texttt{P1} and makes no
-delivery progress. Decrypt jobs may meanwhile remain pending in the
-device-wide ring, including \texttt{P1}'s job if no worker has claimed it.
+Consider two packets for one peer. \texttt{P1} arrives first and \texttt{P2}
+arrives second. Their decrypt jobs run in parallel, and \texttt{P2} finishes
+first. The ordered-delivery poll then reaches \texttt{P1} while \texttt{P1} is
+still \textsc{uncrypted}. It stops without reaching \texttt{P2}. After
+\texttt{P1} completes, a later poll delivers \texttt{P1} and then
+\texttt{P2}. Figure~\ref{fig:inversion} shows this sequence.
 
 \input{floats/fig02-inversion}
 
-We call this head-of-line blocking under an execution-order inversion. Holding
-\texttt{P2} is correct, not a WireGuard error. Our measurements also do not
-divide the incomplete-head interval into queueing, worker scheduling, and
-cryptographic execution time. They establish a longer-lived interval during
-which decrypt work may still be pending, which motivates the intervention in
-Section~\ref{sec:design}.
+\texttt{P2} cannot pass \texttt{P1} because of how the evaluated WireGuard
+implementation consumes the per-peer queue. It appends packets in arrival
+order. Its single consumer examines only the front entry and stops when that
+entry is still \textsc{uncrypted}. It therefore never reaches \texttt{P2}
+while \texttt{P1} remains incomplete.
 
-\subsection{Receive Steering and the Single-Tunnel Bottleneck}
-\label{sec:background-steering}
-
-Receive steering determines how much of this matters. Flow hashing distributes
-distinct flows across receive queues and cores, and receive-side scaling has a
-long line of work on placing connections to improve
-locality~\cite{linux-napi,pesterev2012affinity}. For WireGuard, steering acts on
-the \emph{outer} UDP flow. Several tunnels between the same two hosts share a
-source and destination IP address, so the default address-only hash sends them
-all to one queue; adding the UDP ports to the hash spreads them across cores. In
-our testbed, the default hash concentrated eight tunnels on a single receive
-core at about 4.1~Gb/s, while a port-aware hash spread them across roughly eight
-cores at about 9.0~Gb/s (Section~\ref{sec:eval-steering}).
-
-That result is about placing \emph{many} tunnels. Under the tested outer-flow
-hashing configuration, one tunnel's fixed outer five-tuple mapped to one queue,
-while its per-peer ordered queue had one NAPI consumer. We did not evaluate
-alternative software steering or queueing configurations for dividing that
-work. In the uncapped single-tunnel experiments, RX/softirq processing stayed
-near one core-equivalent across conditions. This is consistent with the pinned
-receive path approaching its processing limit and motivates changing the work
-that this context can perform.
-
-\subsection{From Premature Wakes to Pending Decrypt Work}
-\label{sec:background-wake}
-
-An inversion affects receive processing in two ways, and they have very
-different measured costs. The visible symptom is \emph{premature polls}: a
-completed non-head packet wakes the poll, which runs, finds the head still
-\textsc{uncrypted}, and delivers nothing. Wake-side changes target these polls,
-and they work. Two composable changes, described in
-Section~\ref{sec:design-wakes}, cut the wasted-poll fraction from about 27\% to
-13--15\%, and the share they remove grows as decryption is slowed, which is
-consistent with the intended mechanism.
-
-Yet we detect no throughput or aggregate-CPU benefit from removing premature
-polls on this hardware. Over a measurement window, all measured empty polls
-together occupy only about $0.02$ core-equivalents
-(Section~\ref{sec:eval-poll-cost}). The wake mechanisms work as intended, but
-the events they remove are cheap on this receiver.
-
-That quantity is the time delivery spends \emph{blocked} behind an incomplete
-head. A per-episode classifier that separates empty-queue stalls from
-incomplete-head stalls shows the incomplete-head intervals last tens of
-microseconds, with means of roughly 35--94~us
-(Section~\ref{sec:eval-blocking}). These intervals are much longer than an
-empty poll and point to decrypt work that is pending but not yet serviced;
-the classifier does not identify worker scheduling as the sole cause.
-Bounded work stealing acts during the longer blocked interval by servicing
-pending jobs from the shared decrypt ring.
-
-\subsection{Measuring Receive-Side CPU}
-\label{sec:background-ce}
-
-Throughput alone cannot show where receive-side cost goes, so we report it in
-\emph{core-equivalents} (CE). One core-equivalent represents one CPU core busy
-continuously over the measurement interval; four CE can mean four continuously
-busy cores or an equivalent aggregate occupancy spread across more cores. We
-compute CE from per-CPU busy time over the exact measurement window, sum it
-across all logical CPUs for total busy CE, and report softirq CE separately as
-descriptive context. This unit lets us compare the cost of the same delivered
-bytes under different treatments, and it is the endpoint on which the
-confirmatory experiments in Section~\ref{sec:evaluation} rest.
+This behavior is a correctness property of the evaluated WireGuard receive
+implementation, not a general UDP ordering guarantee. Holding \texttt{P2} is
+correct. The inefficiency is that ordered delivery cannot advance while decrypt
+work may still be available elsewhere in the device-wide ring. We call this
+mismatch between parallel completion and ordered release an
+\emph{execution-order inversion}.

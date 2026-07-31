@@ -1,54 +1,41 @@
 \section{Related Work}
 \label{sec:related}
 
-The closest comparisons concern WireGuard receive processing, receive-side
-scaling, ordered parallel execution, and work stealing. Our mechanism operates
-inside WireGuard's existing decrypt-and-deliver path; it changes neither the
-tunnel protocol nor the cipher.
+\paragraph{WireGuard receive processing.}
+WireGuard is an in-kernel VPN built on the Noise framework and
+ChaCha20-Poly1305~\cite{donenfeld2017,noise,rfc8439}. Its receive pipeline
+decrypts packets concurrently, then releases each peer's packets through an
+ordered queue. Later packets can therefore finish before earlier ones. This
+combination provides the architecture in which the
+evaluated execution-order inversion occurs; \texttt{wg\_steal} changes neither
+the tunnel protocol nor the cipher.
 
-\paragraph{WireGuard and its receive path.}
-WireGuard~\cite{donenfeld2017} is an in-kernel VPN built on the Noise
-framework~\cite{noise} and ChaCha20-Poly1305~\cite{rfc8439}. Its receive path
-decrypts in parallel and delivers in order, which is the source of the inversion
-we study. \citet{mounah2025} examine WireGuard reception under a many-client
-workload and attribute an execution-order inversion to the priority relationship
-between workqueue decryption and NAPI/GRO in softirq. They move NAPI/GRO
-processing into kthreads or workqueues. We keep NAPI in softirq and instead let
-an ordered-head stall service pending decrypt jobs.
+\paragraph{Receive steering and early packet processing.}
+NAPI provides interrupt mitigation, while RSS, RPS, and related
+connection-placement work distribute receive flows across
+CPUs~\cite{salim2001beyond,linux-napi,pesterev2012affinity}. These mechanisms
+decide where a flow runs. XDP instead provides an early in-kernel hook that can
+drop, transmit, or redirect selected packets before the conventional network
+stack~\cite{hoiland2018xdp}. \citet{mounah2025} study WireGuard reception under
+a many-client workload and attribute an execution-order inversion to the
+priority relationship between workqueue decryption and NAPI/GRO in softirq.
+Their designs move NAPI/GRO processing to kthreads or workqueues. The mechanism
+evaluated here keeps the per-peer NAPI in softirq and lets that blocked context
+service WireGuard's existing decrypt ring.
 
-Early receive-path frameworks such as XDP~\cite{hoiland2018xdp} execute
-programmable packet processing in the kernel before the conventional network
-stack. Selected traffic can be dropped, transmitted, or redirected early,
-while other traffic continues into the stack. \texttt{wg\_steal} acts later,
-inside WireGuard's existing receive path.
+\paragraph{Ordered parallel processing.}
+Linux provides \texttt{padata} for ordered parallel work. Developed for IPsec,
+it runs jobs across CPUs and serializes completion in submission
+order~\cite{linux-padata}. The evaluated WireGuard path instead uses a
+device-wide ring for parallel decrypt jobs, while a per-peer queue and one
+consumer enforce release order. Bounded stealing keeps this arrangement and
+does not replace the ordered completion path.
 
-\paragraph{NAPI and receive steering.}
-Interrupt mitigation through NAPI is long-standing~\cite{salim2001beyond}, and
-receive-side scaling distributes flows across cores by hashing flow identifiers,
-with software variants and connection-placement schemes improving
-locality~\cite{linux-napi,pesterev2012affinity}. These techniques place flows
-across cores. Under our tested outer-flow hashing, one tunnel's fixed
-five-tuple mapped to a single queue rather than being split across cores.
-\texttt{wg\_steal} leaves that placement unchanged and acts from the tunnel's
-per-peer RX/NAPI delivery context.
-
-\paragraph{Parallel processing with ordered completion.}
-Reconciling parallel execution with ordered output is a recurring kernel
-problem. The \texttt{padata} framework, originally developed for IPsec, farms
-jobs to multiple CPUs and can preserve submission order through a serialization
-callback~\cite{linux-padata}. The WireGuard implementation evaluated here does
-not use \texttt{padata}: it records arrival order in a per-peer queue and
-decrypts through a device-wide ring, with ordering enforced by the single
-delivery consumer. Our mechanism keeps that arrangement and lets the consumer
-process shared decrypt work when it meets an incomplete head.
-
-\paragraph{Work stealing and cooperative execution.}
-Work stealing is a classic load-balancing discipline: an idle worker takes tasks
-from a busy worker's deque, with strong bounds and a widely used runtime
-realization in Cilk~\cite{blumofe1999,frigo1998cilk}. Our mechanism borrows the
-name, but not the scheduler structure. The stealing context is a delivery
-consumer blocked by an ordering constraint, not an idle worker seeking load
-balance. It pulls from one shared ring rather than per-worker deques. The
-current NAPI/softirq CPU uses the same consume primitive as normal workers and
-stops at a small per-pass bound. The purpose is to advance WireGuard's ordered
-receive path, not to balance a general task runtime.
+\paragraph{Work stealing.}
+Classic work stealing balances load among workers, commonly by letting an idle
+worker take tasks from another worker's deque; Cilk is a prominent runtime
+realization~\cite{blumofe1999,frigo1998cilk}. Here the stealing context is not a
+general worker seeking balance. It is a receive context blocked at an ordered
+head, and it consumes from WireGuard's existing shared decrypt ring. The stolen
+packet still completes through the normal per-peer path, so the existing
+ordered delivery rule remains in force.
