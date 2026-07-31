@@ -37,17 +37,13 @@ and only the first has been solved here.
 \subsection{First Hypothesis: Premature Polls}
 \label{sec:diagnosis-wakes}
 
-We next test the explanation the symptom offers. A premature poll is a poll
-scheduled before the ordered head can advance. A packet that is not the head
-completes, its completion wakes the receive path, and the invocation that
-follows meets the same incomplete head and delivers nothing. If those
-invocations were where the CPU went, suppressing them would recover it.
+We next test the explanation the symptom offers. If premature polls, the
+invocations scheduled before the ordered head can advance, were where the CPU
+went, then suppressing them would recover it.
 
-Two composable mechanisms suppress them, and
-Section~\ref{sec:design-wakes} gives their protocols. Consumer-side suppression
-(\texttt{wg\_supp}) drops a reschedule that would only re-observe the incomplete
-head, and producer-side head gating (\texttt{wg\_headwake}) wakes the receive
-path when the packet it is waiting for becomes ready. Both act on scheduling.
+Two composable mechanisms suppress them: consumer-side suppression
+(\texttt{wg\_supp}) and producer-side head gating (\texttt{wg\_headwake}), whose
+protocols Section~\ref{sec:design-wakes} gives. Both act on scheduling.
 Neither changes the state of the incomplete head, so neither can shorten an
 episode whose missing prerequisite is the decryption itself.
 
