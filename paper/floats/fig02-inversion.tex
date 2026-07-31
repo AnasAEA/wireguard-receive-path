@@ -2,23 +2,28 @@
   \centering
   \includegraphics[width=\textwidth]{v3_inversion.pdf}
   \Description{A schematic timeline with four horizontal lanes sharing one
-  unnumbered time axis. The arrival lane marks P1 arriving before P2. The
-  decryption lane draws two bars: P1 decrypting, which starts earlier and runs
-  longer, and P2, which starts later and finishes first, marked P2 crypted
-  first; P1 crypted is marked later. The ordered-delivery poll lane shows two
-  separate poll boxes with a visible gap between them, so the poll is not drawn
-  as staying blocked; a dotted connector runs from the first poll box up to the
-  still-running P1 decrypt bar and is labelled head still uncrypted, and that
-  box is labelled zero delivered. An amber interval labelled cannot advance
-  spans from P2 completing to P1 completing. The delivery lane shows one later
-  block labelled a later poll delivers P1, then P2. No decrypt ring and no
-  worker are drawn, because the figure makes no claim about where P1's job was
-  waiting.}
-  \caption{Four lanes share one schematic time axis: arrival, decryption, the
-  ordered-delivery poll, and delivery. \texttt{P1} arrives first but decrypts
-  for longer, so \texttt{P2} reaches \textsc{crypted} first. The poll then
-  finds the head still \textsc{uncrypted}, delivers nothing, and completes; a
-  later poll releases \texttt{P1} and then \texttt{P2}. Durations are
-  illustrative, not measured.}
+  left-to-right time axis, with six dashed vertical guides marking the instants
+  t1 to t6. The P1 state lane shows an arrival wedge at t1 whose tip touches a
+  long amber interval labelled decrypting, uncrypted; that interval ends at t5
+  with a heavy tick labelled crypted, after which a thin dashed interval
+  labelled ready runs to t6. The P2 state lane shows an arrival wedge at t2
+  opening a much shorter teal decrypting interval that ends at t3 with its own
+  crypted tick, followed by a thin dashed interval labelled ready, held behind
+  P1 that also runs to t6. The WireGuard ordered-delivery NAPI lane holds two
+  small, separate poll markers, one at t4 and one at t6, with a visible gap
+  between them, so the poll is not drawn as staying blocked; a rule beside the
+  first poll lists head equals P1, state equals uncrypted, return 0. The
+  delivered-packets lane draws a track along which an open marker at t4 is
+  labelled none, and a light shaded region from t4 to t5 is labelled delivery
+  blocked by incomplete P1. An arrow drops from the poll at t6 to the track and
+  reaches two boxes, P1 then P2, in that order. A full-width time arrow spans
+  the bottom. No decrypt ring and no worker are drawn, because the figure makes
+  no claim about where P1's job was waiting.}
+  \caption{Four lanes share one schematic time axis: the states of \texttt{P1}
+  and \texttt{P2}, the ordered-delivery NAPI, and delivered packets.
+  \texttt{P1} arrives first but decrypts for longer, so \texttt{P2} reaches
+  \textsc{crypted} first. The first poll then finds the head still
+  \textsc{uncrypted}, delivers nothing, and completes; a later poll releases
+  \texttt{P1} and then \texttt{P2}. Durations are illustrative, not measured.}
   \label{fig:inversion}
 \end{figure*}

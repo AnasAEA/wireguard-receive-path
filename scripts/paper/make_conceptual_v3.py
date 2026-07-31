@@ -41,7 +41,6 @@ OUT = ROOT / "paper" / "figures" / "conceptual"
 
 DASH_PUB = (2.4, 1.8)     # completion state published back to the queue
 DASH_REF = (2.6, 2.0)     # time guide lines
-DOT = (0.8, 1.8)          # inspection / secondary relation
 
 
 # ===========================================================================
@@ -197,32 +196,61 @@ def figure_inversion(width: float = FULL, out_name: str = "v3_inversion.pdf",
                      quiet: bool = False) -> Fig:
     """The smallest case in which a poll runs and delivers nothing.
 
-    Four lanes on one schematic time axis. Three choices carry scientific
-    weight:
+    Two *packet state tracks* and two *system lanes* share one left-to-right
+    time axis, and six aligned event guides t1..t6 tie every transition to an
+    instant on that axis. The reader follows the guides, not the caption.
 
-    * **Two discrete poll boxes with a visible gap.** A single box spanning
-      the interval would say the poll stays blocked. It does not: it observes
-      the incomplete head, delivers zero, and completes. A later poll delivers.
+    The earlier draft drew the same facts as four loosely coupled rows:
+    arrival ticks floated a unit to the left of the decrypt bars they opened,
+    the states `UNCRYPTED` and `CRYPTED` were named only in free annotations,
+    and the inspection connector left the first poll and pointed *backwards*
+    into the middle of P1's bar. Nothing forced the eye through the sequence,
+    so the caption had to reconstruct it. Four changes fix that:
+
+    * **Arrival and decryption are one object.** A packet's row is its state
+      over time: the arrival marker's tip touches the decrypt interval it
+      opens at t1 (t2 for P2), the interval carries the state name, and a
+      heavy transition tick ends it at the completion instant. No arrow floats
+      free of the interval it refers to.
+    * **Six shared guides carry the causality.** Drawn behind the lanes, they
+      are occluded by the bars, so the guide at t4 visibly *enters* P1's
+      decrypt interval: at that instant P1 is mid-decrypt. The backward
+      inspection connector is gone; alignment replaced it.
+    * **Two discrete poll events with a visible gap.** A single box spanning
+      the interval would say the poll stays blocked. It does not: it reads the
+      head, delivers zero, and returns. What it saw is a compact keyed callout
+      attached to the poll box itself, not a note near it.
+    * **The blocked interval is delivery state, not work.** It is a light
+      shaded region behind the delivery lane -- not a filled bar in the same
+      weight as an active decrypt interval, which is what made the amber
+      `cannot advance` block read as a running operation.
+
+    Three encodings carry scientific weight and may not be simplified away:
+
     * **No ring and no worker appear.** The figure must not imply that P1 is
       necessarily still queued in the device ring, or that worker scheduling
-      is the only source of the delay. Only arrival, decryption, poll and
-      delivery are drawn, because only those four are being claimed.
-    * **P2 is delivered, not dropped.** The final interval names both packets
-      in order, so holding the ready follower reads as correct ordered
-      delivery rather than loss.
+      is the only source of the delay. Only the two packets, the poll and the
+      delivery outcome are drawn, because only those are being claimed.
+    * **P2 is held, not dropped.** Its track continues past t3 as a ready
+      interval labelled `held behind P1`, and both packets appear at t6 in
+      order, so the delay reads as correct ordered delivery rather than loss.
+    * **The poll boxes are compact and separated.** Their width is a label
+      box, not a duration; the gap between them is what says the poll did not
+      stay resident for the blocked interval.
 
-    Durations are schematic: there is no numeric time axis.
+    Durations are schematic: the axis carries event names, never numbers.
     """
-    H = 180.0
+    H = 184.0
     f = Fig(OUT / out_name, width, H, "Execution-order inversion")
 
-    lanes = [("arrival", ["arrival"], 158.0),
-             ("decryption", ["decryption"], 120.0),
-             ("poll", ["ordered-delivery", "poll"], 68.0),
-             ("delivery", ["delivery"], 26.0)]
+    # ---------------- lanes and the one shared time axis -------------------
+    lanes = [("p1", ["P1 state"], 158.0),
+             ("p2", ["P2 state"], 120.0),
+             ("napi", ["WireGuard", "ordered-delivery", "NAPI"], 87.0),
+             ("del", ["delivered", "packets"], 55.0)]
     lab_w = max(max(tw(s, SZ_NOTE) for s in block) for _, block, _ in lanes)
     t0 = 6.0 + lab_w + 12.0
-    unit = (width - t0 - 26.0) / 9.0
+    unit = (width - t0 - 12.0) / 10.0
 
     def T(v: float) -> float:
         return t0 + v * unit
@@ -231,73 +259,137 @@ def figure_inversion(width: float = FULL, out_name: str = "v3_inversion.pdf",
     for _, block, ly in lanes:
         f.block(6.0 + lab_w, ly, block, SZ_NOTE, INK, FONT, "e", align="right")
 
-    # ---- arrival: P1 first, then P2 ----
-    for label, t in (("P1", 0.35), ("P2", 1.35)):
-        f.path([(T(t), y["arrival"] + 8.0), (T(t), y["arrival"] - 8.0)],
-               INK, W_FLOW)
-        f.chip(T(t) - 7.0, y["arrival"], [label], anchor="e")
+    # The six instants the figure claims, in order. Spacing is chosen so that
+    # P1's interval is unmistakably the longer one and so that t4..t5 is wide
+    # enough to hold the blocked-delivery label without shrinking type.
+    EV = {1: 0.50, 2: 1.60, 3: 3.60, 4: 4.40, 5: 7.40, 6: 8.35}
 
-    # ---- decryption: P1 starts first and finishes second ----
-    # P1's bar is the lower of the two so that it borders the poll lane: the
-    # poll inspects P1's state, and the inspection line then reaches it
-    # without passing behind P2's completion label. Arrival order is carried
-    # by the arrival ticks and by the bars' left edges, not by lane order.
-    yb = y["decryption"]
-    r2 = Rect(T(1.85), yb + 2.0, T(3.4), yb + 16.0, "P2bar")
-    f.rrect(r2, tint(WAKE, 20), WAKE, W_BORDER, 1.5)
-    f.block(r2.cx, r2.cy, ["P2"], SZ_NOTE, INK, FONT, "c", claim=False)
-    f.claim(r2)
-    r1 = Rect(T(0.85), yb - 16.0, T(5.9), yb - 2.0, "P1bar")
-    f.rrect(r1, tint(PEND, 26), PEND, W_BORDER, 1.5)
-    f.block(r1.cx, r1.cy, ["P1 decrypting"], SZ_NOTE, INK, FONT, "c",
+    Y_AXIS, Y_TICK, Y_GUIDE = 8.0, 13.0, 21.0
+    GUIDE = tint(INK, 30)
+
+    # Guides first: everything else is drawn over them, so an interval that
+    # covers an instant hides its guide, which is exactly the reading wanted
+    # at t4 -- the poll happens while P1 is still inside its decrypt interval.
+    for v in EV.values():
+        f.line(T(v), Y_GUIDE, T(v), y["p1"] + 8.0, GUIDE, W_REF, DASH_REF)
+
+    # one time arrow under the whole diagram, not a stub beside the last block
+    f.path([(6.0, Y_AXIS), (width - 6.0, Y_AXIS)], MID, 0.9)
+    f.text(6.0, Y_TICK + 3.1, "time", SZ_NOTE, MID, FONT, "w")
+    for i, v in EV.items():
+        f.line(T(v), Y_AXIS, T(v), Y_AXIS + 3.5, MID, 0.7)
+        f.text(T(v), Y_TICK, f"t{i}", SZ_NOTE, MID, FONT, "s")
+
+    # ---------------- packet-track primitives ------------------------------
+    def arrives(x: float, y_top: float, color) -> None:
+        """Arrival: a solid wedge whose tip touches the interval it opens.
+
+        Tying the marker to the bar edge is the whole point -- the previous
+        draft's free-floating tick sat a unit away from the decrypt bar and
+        left the reader to infer that they were the same event.
+        """
+        s = 4.0
+        f.c.saveState()
+        f.c.setFillColor(color)
+        f.c.setStrokeColor(color)
+        f.c.setLineWidth(0.6)
+        p = f.c.beginPath()
+        p.moveTo(x, y_top + 0.8)
+        p.lineTo(x - s, y_top + 0.8 + s * 1.6)
+        p.lineTo(x + s, y_top + 0.8 + s * 1.6)
+        p.close()
+        f.c.drawPath(p, stroke=1, fill=1)
+        f.c.restoreState()
+        f.claim(Rect(x - s, y_top + 0.8, x + s, y_top + 0.8 + s * 1.6,
+                     "arrival"))
+        f.text(x + s + 4.0, y_top + 9.0, "arrives", SZ_NOTE, INK, FONT, "w")
+
+    def crypted(x: float, yc: float) -> None:
+        """The completion instant: a heavy tick on the track, named above it.
+
+        Written out rather than left to hue, so the transition survives
+        grayscale and matches the `CRYPTED` cells of Figures 1 and 3.
+        """
+        f.line(x, yc - 10.0, x, yc + 10.0, WAKE, 2.2)
+        f.chip(x, yc + 17.0, ["CRYPTED"], color=WAKE)
+
+    def ready(x0: float, x1: float, yc: float, label: str) -> Rect:
+        """Completed, ordered behind the head, not yet released. Drawn thinner
+        and dashed so it can never be mistaken for running decrypt work."""
+        r = Rect(x0, yc - 6.0, x1, yc + 6.0, f"ready:{label[:12]}")
+        f.rrect(r, tint(WAKE, 9), WAKE, 0.7, 1.5, dash=(2.2, 1.6))
+        f.block(r.cx, r.cy, [label], SZ_NOTE, INK, FONT, "c", claim=False)
+        return f.claim(r)
+
+    # ---------------- P1: arrives first, decrypts longest ------------------
+    y1 = y["p1"]
+    b1 = Rect(T(EV[1]), y1 - 8.0, T(EV[5]), y1 + 8.0, "P1decrypt")
+    f.rrect(b1, tint(PEND, 26), PEND, W_BORDER, 1.5)
+    f.block(b1.cx, b1.cy, [f"decrypting   {MIDDOT}   UNCRYPTED"], SZ_NOTE,
+            INK, FONT, "c", claim=False)
+    f.claim(b1)
+    arrives(T(EV[1]), b1.y1, PEND)
+    ready(T(EV[5]), T(EV[6]), y1, "ready")
+    crypted(T(EV[5]), y1)
+
+    # ---------------- P2: arrives second, completes first ------------------
+    y2 = y["p2"]
+    b2 = Rect(T(EV[2]), y2 - 8.0, T(EV[3]), y2 + 8.0, "P2decrypt")
+    f.rrect(b2, tint(WAKE, 20), WAKE, W_BORDER, 1.5)
+    f.block(b2.cx, b2.cy, ["decrypting"], SZ_NOTE, INK, FONT, "c",
             claim=False)
-    f.claim(r1)
-    f.text(r2.x1 + 5.0, r2.cy, "P2 CRYPTED first", SZ_NOTE, WAKE, FONT, "w")
-    f.text(r1.x1 + 5.0, r1.cy, "P1 CRYPTED", SZ_NOTE, WAKE, FONT, "w")
+    f.claim(b2)
+    arrives(T(EV[2]), b2.y1, WAKE)
+    ready(T(EV[3]), T(EV[6]), y2, "ready, held behind P1")
+    crypted(T(EV[3]), y2)
 
-    # ---- polls: two discrete invocations, with a visible gap ----
-    yp = y["poll"]
-    polls = []
-    for a_, b_ in ((3.70, 4.30), (6.60, 7.20)):
-        r = Rect(T(a_), yp - 8.0, T(b_), yp + 8.0, f"poll{a_}")
-        f.rrect(r, tint(STEAL, 16), STEAL, 0.9, 1.5)
-        f.claim(r)
-        polls.append(r)
+    # ---------------- the ordered-delivery NAPI: two discrete polls --------
+    yn = y["napi"]
+    poll1 = f.chamfer(T(EV[4]), yn, ["poll"], tint(STEAL, 16), STEAL,
+                      SZ_NOTE, min_w=30.0)
+    # What the poll read, as a ruled annotation rather than a bordered box.
+    # A box here would put a second rectangle in the lane reaching most of the
+    # way to t5, and horizontal extent in this lane means duration -- exactly
+    # the "the poll stayed blocked" reading the two discrete events exist to
+    # deny. Ragged left-aligned text under a rule cannot be read as an
+    # interval.
+    seen = ["head = P1", "state = UNCRYPTED", "return 0"]
+    ax = poll1.x1 + 8.0
+    note = f.block(ax + 5.0, yn, seen, SZ_NOTE, INK, FONT, "w", align="left")
+    f.line(poll1.x1, yn, ax, yn, STEAL, 0.7)
+    f.line(ax, note.y0, ax, note.y1, STEAL, 1.2)
+    poll2 = f.chamfer(T(EV[6]), yn, ["poll"], tint(STEAL, 16), STEAL,
+                      SZ_NOTE, min_w=30.0)
 
-    # The two completion instants. The guides stop below the decryption lane:
-    # the bars' own right edges already mark those instants, and a guide run
-    # any higher would have to pass behind the inspection label.
-    for t in (3.4, 5.9):
-        f.line(T(t), y["delivery"] - 10.0, T(t), yp + 10.0, MID, W_REF,
-               DASH_REF)
+    # ---------------- delivery: nothing at t4, both packets at t6 ----------
+    yd = y["del"]
+    # A light shaded region, drawn behind the lane. It is the delivery *state*
+    # over t4..t5; it is deliberately not the weight of a decrypt interval and
+    # not the colour of a poll, so it cannot read as an operation in progress.
+    blocked = Rect(T(EV[4]), 23.0, T(EV[5]), 67.0, "blocked")
+    f.rrect(blocked, tint(PEND, 12), tint(PEND, 55), 0.7, 2.0)
+    f.line(t0, yd, T(10.0), yd, tint(INK, 25), 0.7)
+    f.c.saveState()
+    f.c.setStrokeColor(MID)
+    f.c.setFillColor(WHITE)
+    f.c.setLineWidth(0.9)
+    f.c.circle(T(EV[4]), yd, 4.0, stroke=1, fill=1)
+    f.c.restoreState()
+    f.claim(Rect(T(EV[4]) - 4.0, yd - 4.0, T(EV[4]) + 4.0, yd + 4.0, "zero"))
+    # An open marker on the delivery track: at t4 the count released is zero.
+    # Named above the track rather than on it, so no white patch has to be
+    # punched through the shaded region to keep the label legible.
+    f.text(T(EV[4]) + 6.0, yd + 7.0, "none", SZ_NOTE, MID, FONT, "w")
+    f.block(blocked.cx, 35.5, ["delivery blocked by", "incomplete P1"],
+            SZ_NOTE, INK, FONT, "c")
 
-    # what the first poll observed -- an inspection of the head, not a wait
-    f.path([(polls[0].cx, polls[0].y1), (polls[0].cx, r1.y0 - 1.0)],
-           STEAL, 0.8, DOT)
-    f.chip(polls[0].cx + 4.0, 88.0, ["head still UNCRYPTED"], anchor="w",
-           color=STEAL)
-    f.chip(polls[0].x1 + 5.0, yp, ["0 delivered"], anchor="w", color=STEAL)
-    f.chip(polls[1].x1 + 5.0, yp, ["a later poll delivers"], anchor="w",
-           color=STEAL)
-
-    # ---- delivery: one blocked interval, then both packets in order ----
-    # The blocked interval runs exactly between the two completion instants,
-    # so the guides land on its edges. The gap before the delivery block is
-    # deliberate: delivery resumes when a later poll runs, not at the instant
-    # P1 completes.
-    yv = y["delivery"]
-    blocked = Rect(T(3.4), yv - 9.0, T(5.9), yv + 9.0, "blocked")
-    f.rrect(blocked, tint(PEND, 32), PEND, 0.9, 1.5)
-    f.claim(blocked)
-    f.block(blocked.cx, yv, ["cannot advance"], SZ_NOTE, INK, FONT, "c",
-            claim=False)
-    done = Rect(T(6.6), yv - 9.0, T(8.2), yv + 9.0, "delivered")
-    f.rrect(done, tint(WAKE, 20), WAKE, 0.9, 1.5)
-    f.claim(done)
-    f.block(done.cx, yv, ["P1, then P2"], SZ_NOTE, INK, FONT, "c",
-            claim=False)
-    f.path([(done.x1 + 5.0, yv), (done.x1 + 18.0, yv)], MID, 0.8)
-    f.text(done.x1 + 21.0, yv, "time", SZ_NOTE, MID, FONT, "w")
+    d1 = f.box(T(EV[6]) + 8.0 + box_size(["P1"], SZ_NOTE)[0] / 2.0, yd,
+               ["P1"], fill=tint(PEND, 26), stroke=PEND, size=SZ_NOTE)
+    d2 = f.box(d1.x1 + 16.0 + box_size(["P2"], SZ_NOTE)[0] / 2.0, yd,
+               ["P2"], fill=tint(WAKE, 20), stroke=WAKE, size=SZ_NOTE)
+    f.path([(d1.x1 + 2.0, yd), (d2.x0 - 1.0, yd)], INK, 0.9)
+    f.path([(T(EV[6]), poll2.y0), (T(EV[6]), yd), (d1.x0 - 3.0, yd)],
+           STEAL, W_ACT)
 
     f.save()
     if not quiet:
