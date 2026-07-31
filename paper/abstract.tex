@@ -1,16 +1,16 @@
 WireGuard decrypts a peer's packets on several CPUs at once but delivers them in
 arrival order. A later packet can finish first, leaving the receive path unable
 to deliver. Receive steering spreads distinct tunnels across queues but cannot
-split the tested tunnel's fixed outer flow. We first blamed premature polls,
-scheduled before the head can advance; two wake-side mechanisms cut their share
-from about 27\% to 13--15\%. Direct accounting then showed that the whole
-measured population used only about 2\% of one CPU core over the measurement
-window. That negative result redirected the work to the longer interval
-behind an incomplete head. Bounded work stealing lets the blocked receive
-context consume a bounded number of shared decrypt-ring jobs and decrypt them
-itself; normal workers continue, and packets still complete through WireGuard's
-ordered path. In a randomized paired confirmation at saturation, throughput rose
-1.96\% while total busy CPU fell 3.66\%. At a matched load near 3.8~Gb/s the
-mechanism stayed active, but no favorable CPU effect was detected. Whether the
-treatment effect changes with operating point is a question these experiments
-leave open.
+split the tested tunnel's fixed outer flow. We first suspected premature polls,
+scheduled before the head can advance. Two wake-side mechanisms reduced the
+measured share of polls that delivered nothing from about 27\% to 13--15\%.
+Direct accounting then showed that the whole measured population used only about
+2\% of one CPU core over the measurement window. That negative result redirected
+the work to the longer interval behind an incomplete head. Bounded work stealing
+lets the blocked receive context consume a bounded number of shared decrypt-ring
+jobs and decrypt them itself; normal workers continue, and packets still
+complete through WireGuard's ordered path. In a randomized paired confirmation
+at saturation, throughput rose 1.96\% while total busy CPU fell 3.66\%. At a
+matched load near 3.8~Gb/s the mechanism stayed active, but no favorable CPU
+effect was detected. Whether the treatment effect changes with operating point
+is a question these experiments leave open.

@@ -128,7 +128,8 @@ found no throughput effect ($-0.13\%$, raw $p=0.6035$) and a small total-CPU
 reduction ($-0.62\%$, Holm-adjusted $p=0.0322$). No incremental throughput,
 CPU, or efficiency effect was detected for \texttt{bsteal4} over
 \texttt{steal4}. These non-detections do not establish equivalence or
-redundancy.
+redundancy. Table~\ref{tab:confirmation} reports the prespecified contrasts for
+both confirmation campaigns.
 
 \input{tables/confirmation_results}
 
@@ -158,7 +159,7 @@ benefit rather than a failed version of the saturated test.
 Descriptive counters confirm that the code path ran and changed internal
 behavior. The mean incomplete-head count fell from approximately 743,942 to
 10,021 per window, a 98.7\% reduction, while stealing pulled approximately
-2.32 million jobs per window. These counters are not statistically tested
+2.32~million jobs per window. These counters are not statistically tested
 performance outcomes or latency measurements.
 
 \subsection{Interpreting the Two Operating Points}
@@ -194,8 +195,8 @@ instantiation after controlled resets, so they are not independent fresh-node
 replications. Broader kernels, workloads, hardware, and receive-queue
 configurations remain untested.
 
-Diagnostic counters are lightweight and descriptive. They show internal
-behavior, not exact concurrent counts or performance endpoints. A closed-loop
+Diagnostic counters show internal behavior, not exact concurrent counts or
+performance endpoints. A closed-loop
 Sockperf latency experiment was invalid because loss could stop the probe and
 give treatments different valid durations; we withdrew it. The paper therefore
 reports no user-visible latency result. The campaigns and soaks also provide no

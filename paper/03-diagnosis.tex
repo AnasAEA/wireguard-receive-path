@@ -27,8 +27,8 @@ cores and delivered 8.99~Gb/s (Figure~\ref{fig:steering}).
 \input{floats/fig04-steering}
 
 Port-aware steering solves aggregate placement for several tunnels: it
-is the right fix for the multi-tunnel case, and it nearly doubles what that case
-achieves. It cannot subdivide the tunnel we study. That tunnel's outer
+is the right fix for the multi-tunnel case, and it more than doubles what that
+case achieves. It cannot subdivide the tunnel we study. That tunnel's outer
 five-tuple is fixed, so every packet it carries hashes to the same receive queue
 and reaches the same ordered-delivery consumer, whatever the inner workload
 contains. Distributing tunnels and advancing one tunnel are different problems,

@@ -19,9 +19,8 @@ poll first observes a blocked state until that state ends. It separates
 empty-queue episodes from incomplete-head episodes and records their counts and
 durations. Other counters record work-stealing pulls and related mechanism
 events. These counters use lightweight integer updates so they do not turn the
-instrumentation into a synchronization point. They are suitable for
-describing counts, ratios, and approximate durations, but not for exact
-concurrent accounting or statistically tested performance results.
+instrumentation into a synchronization point. They describe counts, ratios, and
+approximate durations rather than exact concurrent accounting.
 
 \subsection{Wake-Side Mechanisms}
 \label{sec:design-wakes}
@@ -30,7 +29,8 @@ If work arrives while a NAPI instance is already scheduled, Linux records
 through the \textsc{missed} state that the poll should run again. This prevents
 a wake from disappearing while the current poll is active. The two wake-side
 mechanisms change when WireGuard's per-peer NAPI runs; neither performs decrypt
-work itself.
+work itself. Table~\ref{tab:treatments} summarizes them together with
+\texttt{wg\_steal}, the third receive-path control.
 
 \paragraph{Consumer-side suppression (\texttt{wg\_supp}).}
 An incomplete ordered head can coexist with \textsc{missed}. Immediately
