@@ -1,20 +1,23 @@
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{v2_gate_b.pdf}
-  \Description{Two panels. The left panel plots all thirty-two delivered loads
-  for the off, both, steal4 and bsteal4 conditions on a narrow axis from 3.8010
-  to 3.8030 gigabits per second; every point falls between 3.8012 and 3.8027. The
-  right panel shows eight paired total-CPU differences in core-equivalents with
-  a dashed zero line: five blocks are above zero and three below, the mean line
-  sits just below zero at minus 0.047, and the confidence band crosses zero,
-  extending from about minus 0.245 to plus 0.134.}
-  \caption{Matched-load CPU confirmation: no favorable total-CPU effect was
-  detected. (a)~All 32 exact-window delivered loads by condition against the
-  3.8000-Gb/s target, all far inside the predeclared gates. (b)~The eight paired
-  \texttt{steal4}-minus-\texttt{off} total-CPU differences, the primary endpoint,
-  with mean and CI95; Table~\ref{tab:confirmation} gives the values. The interval
-  spans both a moderate saving and a small cost, so this is a non-detection at
-  the tested matched load, not equivalence, absence of an effect, or a proved
-  null.}
+  \includegraphics[width=\textwidth]{v3_matched.pdf}
+  \Description{Two panels of unequal width. The narrower panel (a) plots all
+  thirty-two delivered loads, grouped by the off, both, steal4 and bsteal4
+  conditions, on an axis running from 3.8010 to 3.8030 gigabits per second;
+  every point falls between 3.8012 and 3.8027, and each condition uses its own
+  marker shape. The 3.8000-gigabit target line is not drawn because it lies
+  below the plotted range. The wider panel (b) shows the eight paired total-CPU
+  differences in core-equivalents against a dashed zero line: three blocks are
+  below zero and five above, the solid mean line is labelled minus 0.0470, and
+  the shaded paired-bootstrap confidence band extends from about minus 0.245 to
+  plus 0.134 and therefore visibly crosses zero.}
+  \caption{Matched-load confirmation: no favorable total-CPU effect was
+  detected. (a)~All 32 exact-window delivered loads by condition, spanning
+  3.8012--3.8027~Gb/s, within 0.071\% of the 3.8000-Gb/s target. (b)~The eight
+  paired \texttt{steal4}-minus-\texttt{off} total-CPU differences, the primary
+  endpoint, with the mean and a paired-bootstrap CI95 crossing zero; three of
+  eight blocks favor \texttt{steal4}. The interval spans a moderate saving and
+  a small cost, so this is a non-detection at the tested matched load, not
+  equivalence or absence of an effect.}
   \label{fig:matched}
 \end{figure*}

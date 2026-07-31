@@ -1,19 +1,20 @@
-\begin{figure*}[t]
+\begin{figure}[t]
   \centering
-  \includegraphics[width=\textwidth]{v2_blocking.pdf}
-  \Description{Two panels sharing an injected decrypt delay axis at zero, five
-  and ten microseconds. The left panel shows episodes per thirty-second window,
-  with three repetitions per delay spanning roughly 150 thousand to 298 thousand
-  and a median bar. The right panel shows mean episode duration in microseconds,
-  with three repetitions per delay spanning roughly 35 to 94 and a median bar.}
+  \includegraphics[width=\columnwidth]{v3_blocking.pdf}
+  \Description{Two panels stacked in one column, sharing an injected decrypt
+  delay axis at zero, five and ten microseconds. The upper panel (a) shows
+  episodes per thirty-second window, with three repetitions per delay spanning
+  roughly 150 thousand to 298 thousand and a median bar offset from the marker
+  column. The lower panel (b) shows the mean incomplete-head episode duration
+  in microseconds, with three repetitions per delay spanning roughly 35 to 94
+  and a median bar. The in-module classifier separates episodes that open on an
+  empty queue from episodes that open on an uncrypted head, and only the
+  uncrypted-head class is plotted.}
   \caption{Delivery blocked behind an \textsc{uncrypted} head lasts tens of
-  microseconds, far longer than an empty poll costs. (a)~Classified episode count
-  and (b)~mean episode duration per 30-s window, for three repetitions at each of
-  0, 5, and 10~us injected decrypt delay in the spread-guaranteed rerun; each
-  marker is one repetition and the bar is the median. The in-module classifier
-  separates empty-queue episodes from episodes opened on an \textsc{uncrypted}
-  head; only the latter are shown. These are descriptive mechanism evidence
-  measured by lightweight racy counters, not packet or application latency and
-  not a tested endpoint.}
+  microseconds, far longer than an empty poll costs. (a)~Classified episode
+  count and (b)~mean episode duration per 30-s window, at 0, 5 and 10~us
+  injected decrypt delay; each marker is one of three repetitions and the bar
+  is their median. These are descriptive mechanism counters, not packet or
+  application latency.}
   \label{fig:blocking}
-\end{figure*}
+\end{figure}

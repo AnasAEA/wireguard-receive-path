@@ -81,7 +81,8 @@ only while the head is still \textsc{uncrypted}, the pass has not reached its
 successful-consume budget, and another ring job is available. It stops when
 the head becomes absent or terminal, the pass reaches its bound, or the shared
 ring is empty. When the head becomes terminal, the poll returns to the normal
-delivery loop.
+delivery loop. Figure~\ref{fig:stealing} places one such pass beside the stock
+behavior it replaces.
 
 \input{floats/fig03-stealing}
 

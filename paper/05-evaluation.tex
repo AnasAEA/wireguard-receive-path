@@ -114,6 +114,8 @@ The paired total-busy-CPU difference was $-0.1757$~CE, or $-3.66\%$, with
 CI95 $[-0.2038,-0.1459]$~CE and exact $p=0.000488$. All 12 blocks were
 favorable. The two primary outcomes therefore move together: the mechanism
 delivers more traffic while consuming less total CPU.
+Figure~\ref{fig:saturated} plots the per-block differences behind both
+endpoints.
 
 \input{floats/fig07-saturated}
 
@@ -145,10 +147,10 @@ kernel-warning checks passed.
 
 The primary \texttt{steal4}-minus-\texttt{off} contrast is $-0.047$~CE, or
 $-1.17\%$, with CI95 $[-0.245,+0.134]$~CE and exact $p=0.6562$. Three of
-eight blocks are favorable. The interval contains both a possible CPU saving
-and a possible CPU cost. This experiment therefore does not show equivalence
-or absence of an effect. It provides boundary evidence for the demonstrated
-benefit rather than a failed version of the saturated test.
+eight blocks are favorable (Figure~\ref{fig:matched}). The interval contains
+both a possible CPU saving and a possible CPU cost, so this experiment does not
+show equivalence or absence of an effect. It provides boundary evidence for the
+demonstrated benefit rather than a failed version of the saturated test.
 
 \input{floats/fig08-matched}
 

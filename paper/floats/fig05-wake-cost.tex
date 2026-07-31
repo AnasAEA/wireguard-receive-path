@@ -1,27 +1,27 @@
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{v2_wake_cost.pdf}
-  \Description{Three panels. The left panel plots wasted polls as a percentage
-  against injected decrypt delay at zero, one, two, five and ten microseconds,
-  with five repetitions per cell, a median line and interquartile whiskers. The
-  off series stays near thirty-four percent across all delays while the both
-  series falls from about fifteen percent to about four percent. The middle panel
-  shows mean wasted-poll duration between about 1.16 and 1.36 microseconds for
-  the load-comparable windows at zero and ten microseconds. The right panel shows
-  aggregate busy core-equivalents, where the off condition reaches about 0.022
-  and the both condition stays below 0.005.}
-  \caption{The wake-side changes act on premature polls, but the work they remove
-  is cheap in aggregate. (a)~Wasted-poll fraction against injected decrypt delay,
-  all five repetitions per cell with median and interquartile range; the removed
-  share grows with the delay. This dose-response experiment is exploratory.
-  (b)~Mean measured duration of one wasted poll and (c)~the aggregate
-  core-equivalents that the whole wasted-poll population occupied over a 30-s
-  window, for \texttt{off} and \texttt{both} at 0 and 10~us. Panels (b) and (c)
-  are descriptive single-window measurements; the points follow the documented
-  per-cell load-comparability rule, bars mark cell means, and durations include
-  kretprobe overhead, so they are upper bounds. No inferential confidence
-  interval is implied. This scale is consistent with the absence of a clear
-  throughput or aggregate-CPU payoff, but does not prove the wake changes
-  redundant.}
+  \includegraphics[width=\textwidth]{v3_wake_cost.pdf}
+  \Description{Three panels in two rows. The full-width panel (a) plots the
+  share of polls that delivered nothing, on an axis named wasted polls, against
+  injected decrypt delay at zero, one, two, five and ten microseconds. All five
+  repetitions per cell are drawn, with a median line and interquartile
+  whiskers. The off series stays near thirty-four percent across every dose
+  while the both series falls from about fifteen percent to about four percent;
+  a row above the plot gives the removed share at each dose as 56, 63, 66, 78
+  and 89 percent. Beneath, panel (b) shows the mean measured duration of one
+  empty poll, between about 1.16 and 1.36 microseconds, and panel (c) shows the
+  aggregate busy core-equivalents of the whole empty-poll population, where off
+  reaches about 0.022 and both stays below 0.005. Both lower panels are
+  zero-based and cover only the zero and ten microsecond conditions, which are
+  two categorical conditions rather than a sampled response, so no connector
+  joins them. Cells built from two windows are marked n equals 2.}
+  \caption{The wake changes act on premature polls, but the work they remove is
+  cheap. (a)~Empty-poll share against injected decrypt delay, labelled by the
+  counter's name, wasted polls; all five repetitions per cell, with median and
+  interquartile range. (b)~Mean measured duration of one empty poll and
+  (c)~the core-equivalents the whole empty-poll population occupied over a 30-s
+  window. Panel~(a) is exploratory; (b) and (c) are descriptive single-window
+  measurements whose durations include probe overhead, so they are upper
+  bounds.}
   \label{fig:wake-cost}
 \end{figure*}

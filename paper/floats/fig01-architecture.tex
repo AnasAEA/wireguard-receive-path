@@ -1,14 +1,25 @@
 \begin{figure*}[t]
   \centering
-  \fbox{\parbox[c][0.17\textheight][c]{0.92\textwidth}{%
-    \centering\bfseries
-    INTERMEDIATE V3 SCAFFOLD\\[0.8em]
-    ARCHITECTURE FIGURE PENDING\\[0.4em]
-    \normalfont This box carries no scientific content.}}
-  \Description{A visibly marked temporary scaffold box with no scientific
-  content. The Integration Agent must replace it with the final architecture
-  figure and caption.}
-  \caption{Temporary scaffold interface for the v3 architecture figure. This
-  placeholder makes no scientific claim and is forbidden in final integration.}
+  \includegraphics[width=\textwidth]{v3_architecture.pdf}
+  \Description{A system diagram. An ingress row runs from the NIC through a
+  hardware RX queue to the NIC-driver NAPI and on to UDP and WireGuard receive.
+  A brace over the hardware RX queue and the NIC-driver NAPI is labelled that
+  receive steering acts there. From WireGuard receive a single trunk labelled
+  the same packet forks into two lanes of equal height. The left lane, titled
+  per-peer ordered release, holds the per-peer ordered queue with three named
+  cells, P1 uncrypted, P2 crypted and P3 uncrypted, the head marked at P1, and
+  below it the WireGuard per-peer ordered-delivery NAPI, which releases to the
+  network stack. The right lane, titled shared parallel work, holds the
+  device-wide decrypt ring drawn as six identical unnamed job tokens feeding
+  three normal per-CPU decrypt workers, which publish crypted or dead state
+  back to the queue cells. The fork arm reaches the queue at its tail cell P3,
+  because packets are appended in arrival order, and reaches the ring at its
+  left end, because a ring slot carries no order. Both NAPI boxes are drawn as
+  chamfered rectangles and are separately labelled.}
+  \caption{A received packet enters two structures: the per-peer ordered queue,
+  which fixes delivery order, and the device-wide decrypt ring, from which any
+  worker may draw. Two NAPI contexts act on it: receive steering applies to the
+  NIC driver's, while ordered-head blocking and stealing concern WireGuard's
+  ordered-delivery poll. The ring records jobs; the queue records order.}
   \label{fig:architecture}
 \end{figure*}

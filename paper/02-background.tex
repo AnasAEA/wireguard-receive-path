@@ -27,6 +27,8 @@ WireGuard flow, rather than the inner traffic carried by the tunnel. Steering
 can place distinct outer flows on different queues. Execution-order inversion,
 ordered-head blocking, and \texttt{wg\_steal}, however, concern WireGuard's
 later per-peer ordered-delivery NAPI context.
+Figure~\ref{fig:architecture} shows both contexts and the structures each one
+acts on.
 
 \input{floats/fig01-architecture}
 

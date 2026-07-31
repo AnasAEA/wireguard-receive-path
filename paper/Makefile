@@ -9,22 +9,22 @@ SECTION_SOURCES := abstract.tex \
 	05-evaluation.tex 06-related.tex 07-conclusion.tex
 FLOAT_SOURCES := $(wildcard floats/*.tex)
 TABLE_SOURCES := $(wildcard tables/*.tex)
-SCAFFOLD_FIGURE_PDFS := \
-	figures/conceptual/v2_stock_vs_steal.pdf \
-	figures/generated/v2_steering.pdf \
-	figures/generated/v2_wake_cost.pdf \
-	figures/generated/v2_blocking.pdf \
-	figures/generated/v2_gate_a.pdf \
-	figures/generated/v2_gate_b.pdf
-V3_FIGURE_PDFS := $(wildcard figures/conceptual/v3_*.pdf) \
-	$(wildcard figures/generated/v3_*.pdf)
+V3_FIGURE_PDFS := \
+	figures/conceptual/v3_architecture.pdf \
+	figures/conceptual/v3_inversion.pdf \
+	figures/conceptual/v3_stock_vs_steal.pdf \
+	figures/generated/v3_steering.pdf \
+	figures/generated/v3_wake_cost.pdf \
+	figures/generated/v3_blocking.pdf \
+	figures/generated/v3_saturated.pdf \
+	figures/generated/v3_matched.pdf
 
 .PHONY: all figures clean distclean
 
 all: main.pdf
 
 main.pdf: main.tex $(SECTION_SOURCES) $(FLOAT_SOURCES) $(TABLE_SOURCES) \
-	$(SCAFFOLD_FIGURE_PDFS) $(V3_FIGURE_PDFS) reference.bib
+	$(V3_FIGURE_PDFS) reference.bib
 	@if command -v $(LATEXMK) >/dev/null 2>&1; then \
 		$(LATEXMK) $(LATEXMKFLAGS) main.tex; \
 	elif command -v $(TECTONIC) >/dev/null 2>&1; then \

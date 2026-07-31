@@ -1,14 +1,24 @@
 \begin{figure*}[t]
   \centering
-  \fbox{\parbox[c][0.17\textheight][c]{0.92\textwidth}{%
-    \centering\bfseries
-    INTERMEDIATE V3 SCAFFOLD\\[0.8em]
-    INVERSION FIGURE PENDING\\[0.4em]
-    \normalfont This box carries no scientific content.}}
-  \Description{A visibly marked temporary scaffold box with no scientific
-  content. The Integration Agent must replace it with the final inversion
-  figure and caption.}
-  \caption{Temporary scaffold interface for the v3 inversion figure. This
-  placeholder makes no scientific claim and is forbidden in final integration.}
+  \includegraphics[width=\textwidth]{v3_inversion.pdf}
+  \Description{A schematic timeline with four horizontal lanes sharing one
+  unnumbered time axis. The arrival lane marks P1 arriving before P2. The
+  decryption lane draws two bars: P1 decrypting, which starts earlier and runs
+  longer, and P2, which starts later and finishes first, marked P2 crypted
+  first; P1 crypted is marked later. The ordered-delivery poll lane shows two
+  separate poll boxes with a visible gap between them, so the poll is not drawn
+  as staying blocked; a dotted connector runs from the first poll box up to the
+  still-running P1 decrypt bar and is labelled head still uncrypted, and that
+  box is labelled zero delivered. An amber interval labelled cannot advance
+  spans from P2 completing to P1 completing. The delivery lane shows one later
+  block labelled a later poll delivers P1, then P2. No decrypt ring and no
+  worker are drawn, because the figure makes no claim about where P1's job was
+  waiting.}
+  \caption{Four lanes share one schematic time axis: arrival, decryption, the
+  ordered-delivery poll, and delivery. \texttt{P1} arrives first but decrypts
+  for longer, so \texttt{P2} reaches \textsc{crypted} first. The poll then
+  finds the head still \textsc{uncrypted}, delivers nothing, and completes; a
+  later poll releases \texttt{P1} and then \texttt{P2}. Durations are
+  illustrative, not measured.}
   \label{fig:inversion}
 \end{figure*}
