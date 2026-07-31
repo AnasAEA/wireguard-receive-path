@@ -1,22 +1,16 @@
-WireGuard decrypts packets in parallel but delivers each peer's packets in
-arrival order. If a later packet completes before the ordered head, a receive
-poll may make no delivery progress even though decrypt jobs may remain in the
-shared device ring. The wake mechanisms cut premature polls from about 27\% to
-13--15\%, yet direct accounting found that measured empty polls totaled only
-about 0.02 core-equivalents (CE). This shifted the investigation to the longer
-incomplete-head interval.
-
-We introduce \texttt{wg\_steal}. The current NAPI/softirq CPU synchronously
-consumes and decrypts up to four available device-ring jobs per stealing pass.
-Normal workers continue in parallel, and completed packets still pass through
-WireGuard's per-peer ordered queue.
-
-We evaluate \texttt{wg\_steal=4} on two 10-GbE CloudLab servers with randomized
-paired blocks. In the uncapped saturated single-tunnel regime, stealing
-increased throughput by 1.96\% and reduced total busy CPU by 3.66\%, the two
-co-primary endpoints. At a matched load near 3.8~Gb/s, no favorable CPU effect
-was detected: $-1.17\%$ (CI95 $[-0.245,+0.134]$ CE). The two campaigns differ
-in load and instrumentation. Their cross-regime pattern is consistent with a
-detectable payoff as the pinned receive path approaches its processing limit,
-but it establishes neither a threshold, a causal saturation effect, nor a
-formal interaction.
+WireGuard decrypts a peer's packets on several CPUs at once but delivers them in
+arrival order. A later packet can finish first, leaving the receive path unable
+to deliver. Receive steering spreads distinct tunnels across queues but cannot
+split the tested tunnel's fixed outer flow. We first blamed premature polls,
+scheduled before the head can advance; two wake-side mechanisms cut their share
+from about 27\% to 13--15\%. Direct accounting then showed that the whole
+measured population used only about 2\% of one CPU core over the measurement
+window. That negative result redirected the work to the much longer interval
+behind an unfinished head. Bounded work stealing lets the blocked receive
+context consume a bounded number of shared decrypt-ring jobs and decrypt them
+itself; normal workers continue, and packets still complete through WireGuard's
+ordered path. In a randomized paired confirmation at saturation, throughput rose
+1.96\% while total busy CPU fell 3.66\%. At a matched load near 3.8~Gb/s the
+mechanism stayed active, but no favorable CPU effect was detected. The payoff
+appears where the pinned receive path has least room left, a reading the two
+campaigns cannot test.
