@@ -26,7 +26,7 @@ cores and delivered 8.99~Gb/s (Figure~\ref{fig:steering}).
 
 \input{floats/fig04-steering}
 
-Port-aware steering therefore solves aggregate placement for several tunnels: it
+Port-aware steering solves aggregate placement for several tunnels: it
 is the right fix for the multi-tunnel case, and it nearly doubles what that case
 achieves. It cannot subdivide the tunnel we study. That tunnel's outer
 five-tuple is fixed, so every packet it carries hashes to the same receive queue
@@ -114,13 +114,12 @@ asking.
 
 \input{floats/fig06-blocking}
 
-Three limits apply to this evidence, and they apply here rather than each time
-the numbers reappear. The counters are lightweight racy accumulators, so they
+Two limits apply to this evidence, and they apply here rather than each time the
+numbers reappear. The counters are lightweight racy accumulators, so they
 support ratios and orders of magnitude rather than exact concurrent accounting.
-The durations describe receive-path blocking and are not packet or application
-latency. And the measurement does not isolate worker scheduling as the sole
-cause of the interval: it establishes a long window during which decrypt work
-may still be waiting for service, without dividing that window into queueing,
+And the measurement does not isolate worker scheduling as the sole cause of the
+interval. What it establishes is a long window during which decrypt work may
+still be waiting for service, not a division of that window into queueing,
 scheduling, and cryptographic time.
 
 \subsection{Design Implication}
@@ -135,8 +134,9 @@ allowed to do.
 The next mechanism should therefore change what the blocked receive context may
 do, not when it runs. If pending decrypt work is available while delivery
 cannot advance, the context that discovered the stall is in a position to
-service some of it, provided the bound on that work is small and the ordered
-release path is left alone. Section~\ref{sec:design} specifies the receive path
+service some of it. Two conditions make that safe: the bound on the work must
+be small, and the ordered release path must be left
+alone. Section~\ref{sec:design} specifies the receive path
 this produces, together with the ownership and ordering argument that makes it
 safe to place decryption in that context.
 \par\endgroup

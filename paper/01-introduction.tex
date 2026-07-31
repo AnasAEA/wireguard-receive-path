@@ -9,9 +9,8 @@ properties are deliberate, and each is reasonable on its own. Together they
 create a conflict about progress rather than about correctness. Decryption may
 finish in any order, while delivery for a peer advances only from the front of
 that peer's queue. The packet that delivery needs next can therefore be one of
-the last to finish, and the context that performs delivery is then left with
-nothing it may release, even though decrypt work may still be available and
-unclaimed.
+the last to finish. The context that performs delivery is then left with nothing
+it may release, even though decrypt work may still be available and unclaimed.
 
 The smallest case makes the conflict concrete. Suppose \texttt{P1} arrives
 before \texttt{P2}, and \texttt{P2} finishes decrypting first. The receive path
@@ -91,8 +90,8 @@ This paper makes five contributions.
   \item \textbf{Mechanism-level diagnosis.} We uncover how parallel decryption
     and per-peer ordered delivery can leave the tested single-tunnel receive
     path unable to advance while decrypt work remains available in a shared
-    ring. Holding the ready follower is correct behavior; it is the progress
-    lost while the head is incomplete that leaves room for a better mechanism.
+    ring. The ordering rule is not at fault; the opportunity is the progress
+    lost while the head is incomplete.
   \item \textbf{Measurement that rules out the first explanation.} We implement
     two wake-side mechanisms, show that they remove the polls they target, and
     then show by direct CPU accounting that the whole measured population of
@@ -105,7 +104,7 @@ This paper makes five contributions.
     work without bypassing the existing ordered completion path.
   \item \textbf{Saturated experimental result.} In a randomized paired
     confirmation, the mechanism raises throughput by 1.96\% while reducing total
-    busy CPU by 3.66\%. Both outcomes were declared before the runs.
+    busy CPU by 3.66\%.
   \item \textbf{Operating-boundary evidence.} A matched-load confirmation shows
     strong internal mechanism activation with no detected favorable CPU effect,
     separating internal mechanism activity from a measured system-level benefit

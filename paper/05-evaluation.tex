@@ -75,7 +75,7 @@ check.
 
 We then swept budgets 0, 1, 2, 4, 8, and 16 in an uncapped single-tunnel
 workload, with five shuffled 20-s repetitions per value.
-Table~\ref{tab:steal-sweep} reports the exploratory means relative to budget
+Table~\ref{tab:steal-sweep} reports the means relative to budget
 zero. Each nonzero value was compared with zero by an exact independent
 permutation test over 252 allocations. The five throughput comparisons used a
 Bonferroni threshold of 0.01.
@@ -112,22 +112,23 @@ favorable.
 
 The paired total-busy-CPU difference was $-0.1757$~CE, or $-3.66\%$, with
 CI95 $[-0.2038,-0.1459]$~CE and exact $p=0.000488$. All 12 blocks were
-favorable. The two primary outcomes therefore move together: the mechanism
+favorable. The two primary outcomes move together: the mechanism
 delivers more traffic while consuming less total CPU.
 Figure~\ref{fig:saturated} plots the per-block differences behind both
 endpoints.
 
 \input{floats/fig07-saturated}
 
-The secondary efficiency result was +0.0506~Gb/s/CE, or +5.83\%, with CI95
-$[+0.0427,+0.0582]$, exact $p=0.000488$, and 12/12 favorable blocks.
-Efficiency is secondary, not a third primary outcome.
+Efficiency, the secondary endpoint, rose by +5.83\%, or +0.0506~Gb/s/CE, with
+CI95 $[+0.0427,+0.0582]$~Gb/s/CE, exact $p=0.000488$, and 12 of 12 blocks
+favorable.
 
-The wake-only \texttt{both}-minus-\texttt{off} comparison found no throughput
-effect ($-0.13\%$, raw $p=0.6035$) and a small total-CPU reduction
-($-0.62\%$, Holm-adjusted $p=0.0322$). No incremental throughput, CPU, or
-efficiency effect was detected for \texttt{bsteal4} over \texttt{steal4}.
-These non-detections do not establish equivalence or redundancy.
+Among the composition contrasts, wake-only (\texttt{both} minus \texttt{off})
+found no throughput effect ($-0.13\%$, raw $p=0.6035$) and a small total-CPU
+reduction ($-0.62\%$, Holm-adjusted $p=0.0322$). No incremental throughput,
+CPU, or efficiency effect was detected for \texttt{bsteal4} over
+\texttt{steal4}. These non-detections do not establish equivalence or
+redundancy.
 
 \input{tables/confirmation_results}
 
@@ -148,13 +149,13 @@ kernel-warning checks passed.
 The primary \texttt{steal4}-minus-\texttt{off} contrast is $-0.047$~CE, or
 $-1.17\%$, with CI95 $[-0.245,+0.134]$~CE and exact $p=0.6562$. Three of
 eight blocks are favorable (Figure~\ref{fig:matched}). The interval contains
-both a possible CPU saving and a possible CPU cost, so this experiment does not
-show equivalence or absence of an effect. It provides boundary evidence for the
-demonstrated benefit rather than a failed version of the saturated test.
+both a possible CPU saving and a possible CPU cost, so this is a non-detection
+rather than equivalence. It provides boundary evidence for the demonstrated
+benefit rather than a failed version of the saturated test.
 
 \input{floats/fig08-matched}
 
-The descriptive counters confirm that the code path ran and changed internal
+Descriptive counters confirm that the code path ran and changed internal
 behavior. The mean incomplete-head count fell from approximately 743,942 to
 10,021 per window, a 98.7\% reduction, while stealing pulled approximately
 2.32 million jobs per window. These counters are not statistically tested
@@ -188,7 +189,7 @@ instantiation after controlled resets, so they are not independent fresh-node
 replications. Broader kernels, workloads, hardware, and receive-queue
 configurations remain untested.
 
-The diagnostic counters are lightweight and descriptive. They show internal
+Diagnostic counters are lightweight and descriptive. They show internal
 behavior, not exact concurrent counts or performance endpoints. A closed-loop
 Sockperf latency experiment was invalid because loss could stop the probe and
 give treatments different valid durations; we withdrew it. The paper therefore

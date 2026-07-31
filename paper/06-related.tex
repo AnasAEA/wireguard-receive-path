@@ -1,11 +1,14 @@
 \section{Related Work}
 \label{sec:related}
+\begingroup
+\setlength{\emergencystretch}{1.5em}
 
 \paragraph{WireGuard receive processing.}
-WireGuard is an in-kernel VPN built on the Noise framework and
-ChaCha20-Poly1305~\cite{donenfeld2017,noise,rfc8439}. Its receive pipeline
+WireGuard is an in-kernel VPN that combines the Noise framework with the
+ChaCha20-Poly1305 cipher~\cite{donenfeld2017,noise,rfc8439}. Its receive
+pipeline
 decrypts packets concurrently, then releases each peer's packets through an
-ordered queue. Later packets can therefore finish before earlier ones. This
+ordered queue. Later packets can finish before earlier ones. This
 combination provides the architecture in which the
 evaluated execution-order inversion occurs; \texttt{wg\_steal} changes neither
 the tunnel protocol nor the cipher.
@@ -18,7 +21,8 @@ decide where a flow runs. XDP instead provides an early in-kernel hook that can
 drop, transmit, or redirect selected packets before the conventional network
 stack~\cite{hoiland2018xdp}. \citet{mounah2025} study WireGuard reception under
 a many-client workload and attribute an execution-order inversion to the
-priority relationship between workqueue decryption and NAPI/GRO in softirq.
+priority relationship between decryption in a workqueue and NAPI/GRO in
+softirq.
 Their designs move NAPI/GRO processing to kthreads or workqueues. The mechanism
 evaluated here keeps the per-peer NAPI in softirq and lets that blocked context
 service WireGuard's existing decrypt ring.
@@ -39,3 +43,4 @@ general worker seeking balance. It is a receive context blocked at an ordered
 head, and it consumes from WireGuard's existing shared decrypt ring. The stolen
 packet still completes through the normal per-peer path, so the existing
 ordered delivery rule remains in force.
+\par\endgroup

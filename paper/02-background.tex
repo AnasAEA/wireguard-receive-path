@@ -1,5 +1,7 @@
 \section{WireGuard Receive Architecture}
 \label{sec:background}
+\begingroup
+\setlength{\emergencystretch}{1.5em}
 
 \subsection{Two Receive Contexts}
 \label{sec:background-contexts}
@@ -14,12 +16,12 @@ non-sleeping software-interrupt context, called \emph{softirq context}.
 
 WireGuard adds a second context later in the path. After an encrypted UDP
 packet has entered WireGuard, a separate per-peer NAPI object advances that
-peer's ordered receive queue and releases finished packets above
-WireGuard~\cite{wireguard-linux}. This is not the NIC driver's NAPI instance.
+peer's ordered receive queue and releases finished packets to the network
+stack~\cite{wireguard-linux}. This is not the NIC driver's NAPI instance.
 The driver-side poll handles packets from a hardware RX queue; WireGuard's
 per-peer poll handles ordered delivery after decryption.
 
-Receive steering chooses the hardware RX queue, and therefore the driver-side
+Receive steering chooses the hardware RX queue, and with it the driver-side
 NAPI context, for a flow. It usually hashes fields from the packet's outer
 header. An \emph{outer five-tuple} is the source and destination IP addresses,
 source and destination UDP ports, and transport protocol of the encrypted
@@ -75,7 +77,7 @@ still \textsc{uncrypted}. It stops without reaching \texttt{P2}. After
 \texttt{P2} cannot pass \texttt{P1} because of how the evaluated WireGuard
 implementation consumes the per-peer queue. It appends packets in arrival
 order. Its single consumer examines only the front entry and stops when that
-entry is still \textsc{uncrypted}. It therefore never reaches \texttt{P2}
+entry is still \textsc{uncrypted}. It never reaches \texttt{P2}
 while \texttt{P1} remains incomplete.
 
 This behavior is a correctness property of the evaluated WireGuard receive
@@ -84,3 +86,4 @@ correct. The inefficiency is that ordered delivery cannot advance while decrypt
 work may still be available elsewhere in the device-wide ring. That gap between
 parallel completion and ordered release is the execution-order inversion this
 paper is about.
+\par\endgroup

@@ -1,5 +1,7 @@
 \section{Conclusion}
 \label{sec:conclusion}
+\begingroup
+\setlength{\emergencystretch}{1.5em}
 
 Parallel decryption and ordered delivery each behave correctly and can still
 combine into a receive-path stall. On the tested single tunnel, a packet that
@@ -7,7 +9,7 @@ arrives later can finish decrypting first, and delivery then sits at an
 incomplete head with nothing it may release.
 
 Our first explanation was the visible symptom. Two wake-side mechanisms removed
-many of the polls that ran before the head could advance, but direct accounting
+many of the polls that ran before the head could advance. Direct accounting then
 showed that the whole measured population occupied only about $0.02$~CE on the
 tested receiver, far too little to explain the limit we were chasing. The
 mechanisms did what they were built to do; they were aimed at the wrong cost.
@@ -28,3 +30,4 @@ The mechanism remains a research prototype. Four steps stand between it and a
 production design: explicit accounting for stolen work against a CPU-time
 budget, measured fairness across peers, validation on other kernels and
 platforms, and a loss-tolerant latency study before any latency claim is made.
+\par\endgroup
